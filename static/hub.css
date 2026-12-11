@@ -1,0 +1,449 @@
+/* Hub component layer.
+ *
+ * style.css came over from daily-hub and supplies the theme variables (and its
+ * seven accent themes). This file defines the markup Hub's tiles actually emit,
+ * all of it in terms of those variables so every theme keeps working. */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: var(--bg-body);
+    color: var(--text-primary);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+    font-size: 14px;
+}
+
+.hidden { display: none !important; }
+
+/* ─── Header ───────────────────────────────────────── */
+
+.hub-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    background: linear-gradient(90deg, var(--header-from), var(--header-to));
+    color: #fff;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+}
+
+.hub-header h1 {
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 0;
+    letter-spacing: 0.02em;
+}
+
+.hub-header .spacer { flex: 1; }
+
+/* The header keeps its blue gradient in every theme, so its controls are
+ * pinned to white rather than following --btn-text (which goes dark in the
+ * light themes and vanished against the gradient). */
+.hub-header button, .ws-btn {
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.hub-header button:hover, .ws-btn:hover { background: rgba(255, 255, 255, 0.28); }
+.ws-btn.ws-active { background: rgba(255, 255, 255, 0.32); font-weight: 600; }
+
+#theme-select {
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 0.82rem;
+    cursor: pointer;
+}
+#theme-select option { color: #1a1a1a; }
+
+/* ─── Tiles ────────────────────────────────────────── */
+
+.grid-stack { min-height: 100vh; }
+
+.tile {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: var(--tile-bg);
+    border: 1px solid var(--tile-border);
+    border-radius: 10px;
+    box-shadow: 0 2px 8px var(--tile-shadow);
+    overflow: hidden;
+    transition: border-color 0.15s;
+}
+.tile:hover { border-color: var(--tile-border-hover); }
+
+.tile-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    background: var(--tile-header-bg);
+    border-bottom: 1px solid var(--separator);
+    cursor: move;
+    flex: 0 0 auto;
+}
+
+.tile-title {
+    font-weight: 600;
+    font-size: 0.86rem;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tile-badge:not(:empty) {
+    display: inline-block;
+    margin-left: 6px;
+    min-width: 18px;
+    padding: 1px 5px;
+    border-radius: 9px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 0.7rem;
+    text-align: center;
+}
+
+.tile-controls { display: flex; gap: 2px; flex: 0 0 auto; }
+
+.tile-btn {
+    background: var(--overlay-btn-bg);
+    color: var(--text-secondary);
+    border: none;
+    border-radius: 5px;
+    width: 24px;
+    height: 24px;
+    font-size: 0.78rem;
+    cursor: pointer;
+    line-height: 1;
+}
+.tile-btn:hover { background: var(--btn-hover); color: var(--text-primary); }
+.tile-btn[data-act="close"]:hover {
+    background: var(--close-hover-bg);
+    color: var(--close-hover-color);
+}
+
+.tile-body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 4px 0;
+}
+
+.tile-placeholder {
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    text-align: center;
+    padding: 18px 12px;
+    margin: 0;
+}
+
+.tile-note {
+    color: var(--text-faint);
+    font-size: 0.75rem;
+    padding: 8px 12px 4px;
+    line-height: 1.4;
+}
+
+.tile-wide-btn {
+    display: block;
+    width: calc(100% - 20px);
+    margin: 6px 10px 10px;
+    padding: 8px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    font-size: 0.82rem;
+    cursor: pointer;
+}
+.tile-wide-btn:hover { background: var(--accent-hover); }
+
+/* ─── List rows ────────────────────────────────────── */
+
+.mail-item {
+    padding: 7px 12px;
+    border-bottom: 1px solid var(--item-border);
+    cursor: default;
+}
+.mail-item:hover { background: var(--item-hover); }
+.mail-item:hover .mail-actions { opacity: 1; }
+
+.mail-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.mail-sender {
+    font-weight: 600;
+    font-size: 0.82rem;
+    color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mail-time {
+    font-size: 0.72rem;
+    color: var(--text-faint);
+    flex: 0 0 auto;
+}
+.mail-time button {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 0.78rem;
+    padding: 0 2px;
+}
+.mail-time button:hover { color: var(--accent-glow); }
+
+.mail-subject {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    margin-top: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.mail-subject button {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 0.72rem;
+    padding: 0 3px;
+}
+
+.mail-actions {
+    display: flex;
+    gap: 4px;
+    margin-top: 5px;
+    opacity: 0;
+    transition: opacity 0.12s;
+}
+.mail-actions button {
+    background: var(--overlay-btn-bg);
+    color: var(--text-secondary);
+    border: none;
+    border-radius: 4px;
+    padding: 3px 9px;
+    font-size: 0.74rem;
+    cursor: pointer;
+}
+.mail-actions button:hover { background: var(--btn-hover); color: var(--text-primary); }
+
+.file-badge {
+    display: inline-block;
+    min-width: 22px;
+    padding: 1px 4px;
+    margin-right: 5px;
+    border-radius: 3px;
+    color: #fff;
+    font-size: 0.64rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+/* ─── Inputs ───────────────────────────────────────── */
+
+.draft-body, .notes-area, .modal textarea, .modal input {
+    width: 100%;
+    background: var(--bg-body);
+    color: var(--text-primary);
+    border: 1px solid var(--tile-border);
+    border-radius: 6px;
+    padding: 7px 9px;
+    font-family: inherit;
+    font-size: 0.8rem;
+    resize: vertical;
+}
+.draft-body { margin-top: 6px; }
+
+.notes-area {
+    height: calc(100% - 16px);
+    margin: 8px;
+    width: calc(100% - 16px);
+    resize: none;
+}
+
+.draft-body:focus, .notes-area:focus, .modal textarea:focus, .modal input:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+/* ─── Modals ───────────────────────────────────────── */
+
+.modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+}
+
+.modal-card {
+    background: var(--tile-bg);
+    border: 1px solid var(--tile-border);
+    border-radius: 12px;
+    box-shadow: 0 12px 40px var(--modal-shadow);
+    width: min(520px, 92vw);
+    max-height: 84vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--separator);
+    font-weight: 600;
+}
+
+.modal-body { padding: 14px 16px; overflow-y: auto; }
+
+.modal-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--separator);
+}
+
+.modal-foot button, .modal-head button {
+    background: var(--btn-bg);
+    color: var(--text-primary);
+    border: none;
+    border-radius: 6px;
+    padding: 6px 14px;
+    font-size: 0.82rem;
+    cursor: pointer;
+}
+.modal-foot .primary { background: var(--accent); color: #fff; }
+.modal-foot .primary:hover { background: var(--accent-hover); }
+
+.field { margin-bottom: 10px; }
+.field label {
+    display: block;
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    margin-bottom: 3px;
+}
+
+.assign-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0;
+    font-size: 0.84rem;
+    text-transform: capitalize;
+    cursor: pointer;
+}
+
+/* ─── Toast ────────────────────────────────────────── */
+
+#toast {
+    position: fixed;
+    bottom: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--tile-bg);
+    color: var(--text-primary);
+    border: 1px solid var(--tile-border);
+    border-radius: 8px;
+    padding: 10px 18px;
+    font-size: 0.84rem;
+    box-shadow: 0 6px 20px var(--toast-shadow);
+    z-index: 300;
+    max-width: 80vw;
+}
+
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+.tile-body::-webkit-scrollbar { width: 8px; }
+.tile-body::-webkit-scrollbar-thumb {
+    background: var(--scrollbar);
+    border-radius: 4px;
+}
+.tile-body::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-hover); }
+
+/* ─── Privacy mode ─────────────────────────────────────
+ * Contents are removed from the render, not blurred — a blur still shows
+ * shapes and line lengths, and screen recordings can be sharpened. */
+
+.tile-private .tile-body > * { display: none !important; }
+
+.tile-private .tile-body::before {
+    content: "🔒 Hidden";
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    min-height: 60px;
+    color: var(--text-faint);
+    font-size: 0.82rem;
+    letter-spacing: 0.03em;
+}
+
+.tile-private .tile-badge { display: none; }
+
+#privacy-btn.privacy-active {
+    background: rgba(255, 255, 255, 0.34);
+    font-weight: 600;
+}
+
+/* ─── Folder navigation ────────────────────────────────── */
+
+.folder-crumb {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 12px;
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--separator);
+    background: var(--tile-header-bg);
+}
+
+.folder-crumb button {
+    background: var(--overlay-btn-bg);
+    color: var(--text-secondary);
+    border: none;
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-size: 0.72rem;
+    cursor: pointer;
+}
+.folder-crumb button:hover { background: var(--btn-hover); color: var(--text-primary); }
+
+.folder-row { cursor: pointer; }
+
+.section-label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-faint);
+    padding: 10px 2px 4px;
+    border-bottom: 1px solid var(--separator);
+    margin-bottom: 4px;
+}
+.section-label:first-child { padding-top: 0; }

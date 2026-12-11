@@ -1,0 +1,45 @@
+{
+  "mail": [
+    {
+      "id": "personal",
+      "label": "Personal",
+      "address": "you@live.com",
+      "provider": "graph",
+      "tenant": "consumers",
+      "client_id": "PASTE-YOUR-AZURE-APP-ID",
+      "ai_mode": "off",
+      "accent": "#0078d4"
+    },
+    {
+      "id": "lurielabs",
+      "label": "Lurie Labs",
+      "address": "joe@lurielabs.com",
+      "provider": "imap",
+      "imap_host": "imap.ionos.com",
+      "imap_port": 993,
+      "smtp_host": "smtp.ionos.com",
+      "smtp_port": 587,
+      "secret_ref": "lurielabs",
+      "trash_folder": "Trash",
+      "ai_mode": "off",
+      "accent": "#217346"
+    },
+    {
+      "id": "work",
+      "label": "Work",
+      "address": "you@company.com",
+      "provider": "graph",
+      "tenant": "organizations",
+      "client_id": "PASTE-YOUR-AZURE-APP-ID",
+      "ai_mode": "off",
+      "accent": "#d24726"
+    }
+  ],
+  "shortcuts": [
+    {
+      "label": "Terminal",
+      "path": "/System/Applications/Utilities/Terminal.app",
+      "icon": "⌨️"
+    }
+  ]
+}

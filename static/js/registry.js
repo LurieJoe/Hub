@@ -1,0 +1,194 @@
+/* Front-end tile registry.
+ *
+ * daily-hub mapped tile ids to behavior with a literal object and a chain of
+ * if-branches, which meant one tile per type. Here a tile type is a module and
+ * a tile is an instance of one, so five mailboxes are five instances of the
+ * same module with different config. */
+
+import { esc } from './util.js';
+import * as layout from './grid.js';
+import * as privacy from './privacy.js';
+
+import mail from './tiles/mail.js';
+import shortcuts from './tiles/shortcuts.js';
+import files from './tiles/files.js';
+import drafts from './tiles/drafts.js';
+import notes from './tiles/notes.js';
+
+const TYPES = Object.fromEntries(
+    [mail, shortcuts, files, drafts, notes].map((m) => [m.type, m]),
+);
+
+/** instance_id -> {tile, module, bodyEl} */
+const mounted = new Map();
+
+/* Default placement. Without this every tile defaulted to x:0,y:0 and the board
+ * stacked into a single column on a fresh profile. Flow them across the 12
+ * columns instead, wrapping to a new row when the next tile won't fit. */
+const COLUMNS = 12;
+let cursorX = 0;
+let cursorY = 0;
+let rowHeight = 0;
+
+export function resetFlow() {
+    cursorX = 0;
+    cursorY = 0;
+    rowHeight = 0;
+}
+
+function nextSlot(w, h) {
+    if (cursorX + w > COLUMNS) {
+        cursorX = 0;
+        cursorY += rowHeight;
+        rowHeight = 0;
+    }
+    const slot = { x: cursorX, y: cursorY, w, h };
+    cursorX += w;
+    rowHeight = Math.max(rowHeight, h);
+    return slot;
+}
+
+export function moduleFor(type) { return TYPES[type]; }
+export function getMounted(id) { return mounted.get(id); }
+export function allMounted() { return [...mounted.values()]; }
+
+/* The control strip, in one place. It used to be written out twice. */
+function controlsHtml(tile, mod) {
+    return `
+    ${mod.header ? mod.header(tile) : ''}
+    <button class="tile-btn" data-act="privacy" title="Always hide this tile">👁</button>
+    <button class="tile-btn" data-act="assign" title="Which views show this">⊞</button>
+    <button class="tile-btn" data-act="close" title="Remove tile">✕</button>`;
+}
+
+function shell(tile, mod) {
+    const accent = tile.config.accent
+        ? ` style="border-top:2px solid ${esc(tile.config.accent)}"` : '';
+    return `
+    <div class="grid-stack-item-content tile"${accent}>
+      <div class="tile-header drag-handle">
+        <span class="tile-title">
+          ${esc(mod.icon || '▣')} ${esc(tile.label)}
+          <span class="tile-badge"></span>
+        </span>
+        <span class="tile-controls" data-controls>${controlsHtml(tile, mod)}</span>
+      </div>
+      <div class="tile-body" data-body></div>
+    </div>`;
+}
+
+export function createTile(tile) {
+    const mod = TYPES[tile.type];
+    if (!mod) {
+        console.warn('[registry] unknown tile type', tile.type);
+        return null;
+    }
+
+    const d = tile.default || {};
+    const slot = nextSlot(d.w || 3, d.h || 3);
+
+    const el = document.createElement('div');
+    el.className = 'grid-stack-item';
+    el.dataset.tileId = tile.instance_id;
+    el.setAttribute('gs-id', tile.instance_id);
+    el.setAttribute('gs-x', slot.x);
+    el.setAttribute('gs-y', slot.y);
+    el.setAttribute('gs-w', slot.w);
+    el.setAttribute('gs-h', slot.h);
+    el.setAttribute('gs-min-w', 2);
+    el.setAttribute('gs-min-h', 2);
+    el.innerHTML = shell(tile, mod);
+
+    document.getElementById('tile-grid').appendChild(el);
+    layout.rememberDefault(tile.instance_id, slot);
+
+    const bodyEl = el.querySelector('[data-body]');
+    mounted.set(tile.instance_id, { tile, module: mod, bodyEl, el });
+
+    // One delegated listener per tile rather than per row — the row markup is
+    // replaced on every refresh, so per-row listeners would leak.
+    el.addEventListener('click', async (ev) => {
+        const btn = ev.target.closest('[data-act]');
+        const act = btn ? btn.dataset.act : null;
+
+        if (!act) {
+            // A bare click on a clickable row means "open it" — a file path, a
+            // mail folder, whatever the tile marked up as selectable.
+            const row = ev.target.closest('[data-path], [data-folder]');
+            if (row && mod.action) {
+                try {
+                    await mod.action(tile, bodyEl, '', ev.target);
+                } catch (e) {
+                    toast(e.message);
+                }
+            }
+            return;
+        }
+        ev.stopPropagation();
+
+        if (act === 'close') return layout.removeTile(tile.instance_id);
+        if (act === 'assign') return openAssign(tile);
+        if (act === 'privacy') {
+            const now = privacy.toggleTile(tile.instance_id);
+            return toast(now
+                ? `"${tile.label}" stays hidden until you turn it back on.`
+                : `"${tile.label}" is visible again.`);
+        }
+
+        if (!mod.action) return;
+        try {
+            await mod.action(tile, bodyEl, act, ev.target);
+        } catch (e) {
+            toast(e.message);
+        }
+    });
+
+    return el;
+}
+
+function toast(text) {
+    document.dispatchEvent(new CustomEvent('hub:toast', { detail: { text } }));
+}
+
+function openAssign(tile) {
+    const current = layout.tileViews(tile.instance_id);
+    const boxes = layout.views.map((v) => `
+    <label class="assign-row">
+      <input type="checkbox" value="${esc(v)}" ${current.includes(v) ? 'checked' : ''}>
+      ${esc(v)}
+    </label>`).join('');
+
+    const modal = document.getElementById('assign-modal');
+    modal.querySelector('[data-assign-title]').textContent = `Show "${tile.label}" in`;
+    modal.querySelector('[data-assign-body]').innerHTML = boxes;
+    modal.dataset.tileId = tile.instance_id;
+    modal.classList.remove('hidden');
+}
+
+export async function mountAll(tiles) {
+    resetFlow();
+    for (const tile of tiles) {
+        if (!layout.isPlaced(tile.instance_id)) continue;
+        const el = createTile(tile);
+        if (!el) continue;
+    }
+    layout.init();
+    privacy.applyAll();
+
+    // Mount bodies after the grid exists, so a slow tile can't hold up layout.
+    for (const entry of mounted.values()) {
+        entry.module.mount(entry.tile, entry.bodyEl).catch((e) => {
+            entry.bodyEl.innerHTML =
+                `<p class="tile-placeholder" style="color:#f87171">${esc(e.message)}</p>`;
+        });
+    }
+}
+
+export function rerenderHeader(instanceId) {
+    const entry = mounted.get(instanceId);
+    if (!entry) return;
+    const controls = entry.el.querySelector('[data-controls]');
+    if (!controls) return;
+    controls.innerHTML = controlsHtml(entry.tile, entry.module);
+    privacy.applyAll();
+}

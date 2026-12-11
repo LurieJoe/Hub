@@ -1,0 +1,196 @@
+# Hub
+
+A tiled personal dashboard for macOS — several mailboxes, recent files, and
+shortcuts in one window. Tiles drag, resize, close, and come
+back from the **+ Add Tile** picker. Layout persists per view.
+
+Successor to [daily-hub](https://github.com/LurieJoe/daily-hub), which only ran
+on a Microsoft-managed Windows machine.
+
+---
+
+## Quick start
+
+```bash
+cd "~/Developer/My Apps/hub"
+./setup.sh      # venv, dependencies, and optionally your first mailbox
+./run.sh        # starts on http://127.0.0.1:5055
+```
+
+`setup.sh` is safe to re-run; it never overwrites an existing `accounts.json` or `.env`.
+
+---
+
+## What works, and what can't
+
+| Tile | Status |
+|---|---|
+| **Mail — IMAP** | Works now. Any host that still speaks IMAP: IONOS, Fastmail, cPanel, Gmail with an app password. |
+| **Mail — Microsoft personal** | Works with a free Azure app registration. Consumer accounts consent for themselves. |
+| **Mail — Microsoft work tenant** | Probably. Mail scopes aren't admin-restricted by default, but a tenant that disables user consent will block it. Test before building on it. |
+| **Recent Files** | Works now, via Spotlight. Local files only. Hide individual files, or exclude whole folders. |
+| **Shortcuts** | Works now. Terminal is preloaded; **+** opens a native picker. |
+| **AI Drafts** | Works wherever mail works. Drafts only — nothing sends itself. |
+
+### Why there's no Teams tile
+
+Worth recording so it doesn't get re-litigated: Microsoft Graph's chat endpoints
+list delegated permissions for personal Microsoft accounts as **"Not supported"**
+— the Teams APIs are work/school only. For work tenants, the chat scopes
+(`Chat.Read`, `ChatMessage.Send`) are admin-restricted, with no alternative
+delegated permission that avoids it. Even scopes documented as user-consentable
+get blocked in tenants that restrict user consent, which most large enterprises do.
+
+daily-hub got around this with `agency.exe`, Microsoft-internal tooling that rode
+existing corporate auth. That isn't available outside Microsoft.
+
+A launcher tile (deep links into Teams) was built and then removed — opening
+Teams isn't worth a tile. If you ever administer a tenant, real chat becomes
+possible *for that tenant only*, and a tile could be written against it then.
+
+
+---
+
+## Privacy mode
+
+For when someone's looking at your screen.
+
+- **Per tile** — the 👁 button on any tile keeps that tile blanked until you turn
+  it back on. Good for a mailbox you never want on a shared screen.
+- **Everything at once** — the **Privacy** button in the header, or **⇧⌘H**
+  from anywhere. The shortcut is the point: it works mid-demo without hunting
+  for a button.
+
+Both survive a reload, and Hub tells you on startup if privacy was left on, so
+you don't spend ten minutes wondering why every tile is empty.
+
+Contents are removed from the page rather than blurred. A blur still leaks
+shapes and line lengths, and a screen recording can be sharpened; this way
+there's nothing on screen to recover. Tile titles stay visible — you need to
+know which tile is which, and the title is a label you chose, not the mail
+inside it.
+
+---
+
+## Mail folders
+
+The 📁 button in a mail tile's header lists the account's folders; click one to
+browse it, **← Inbox** to come back. Each message's 📁 button moves it, with a
+folder picker.
+
+IMAP operations target messages by **UID**, not sequence number — sequence
+numbers renumber themselves whenever anything is expunged, so a move or delete
+issued against a stale one hits the wrong message.
+
+---
+
+## Hiding recent files
+
+Two controls, because they solve different problems:
+
+- **✕** hides that one file.
+- **🚫** excludes its whole folder, including files added there later. This is
+  the one for a client project or anything personal.
+
+The 🙈 button in the tile header lists everything you've hidden, with restore.
+Both live in `accounts.json` rather than browser storage, so they're durable and
+you can edit them by hand.
+
+---
+
+## Adding a mailbox
+
+Edit `accounts.json` (see `accounts.example.json` for every field), then store
+the password in your Keychain — it never goes in a file:
+
+```bash
+security add-generic-password -s "hub-mail" -a "<account-id>" -w
+```
+
+### Microsoft accounts (Graph)
+
+1. Azure Portal → **App registrations** → **New registration**. Free.
+2. Account type: *Personal Microsoft accounts only* for live.com/outlook.com;
+   *Accounts in this organizational directory* for a work mailbox.
+3. **Authentication** → Add a platform → **Mobile and desktop** → enable
+   *Allow public client flows*. No secret, no redirect URI.
+4. **API permissions** → Microsoft Graph → Delegated → `Mail.ReadWrite`,
+   `Mail.Send`, `User.Read`.
+5. Copy the Application (client) ID into the account's `client_id`.
+6. Set `tenant` to `consumers` for a personal account, or the tenant ID for work.
+7. Start Hub and hit `/api/mail/<id>/signin` — it returns a code and a URL.
+
+If step 7 says *"Need admin approval"*, that tenant has disabled user consent.
+That's a policy decision by their IT, not something to code around.
+
+---
+
+## AI replies
+
+Each mailbox has a three-rung toggle in its tile header (🤖):
+
+- **off** — no AI involvement. The default.
+- **draft** — writes a draft and logs it. Nothing is queued.
+- **approval** — writes a draft and queues it in the **AI Drafts** tile for you
+  to edit and send.
+
+There's deliberately **no auto-send rung**. The only path that sends an AI reply
+requires a draft id you approved by clicking Send. Adding unattended replies
+later should be a decision you make on purpose, not a flag already sitting there.
+
+Drafting shells out to the `claude` CLI (set `AI_CMD` in `.env`), so there's no
+API key and no per-message cost. If the command isn't on PATH, drafting stays
+off and everything else works.
+
+---
+
+## Layout
+
+Three views — **Main**, **Comms**, **Work** — each with its own saved layout. The
+⊞ button on any tile chooses which views show it. **Reset** restores defaults.
+
+Layout state lives in `localStorage`; accounts and shortcuts live server-side in
+`accounts.json`, so they survive clearing your browser.
+
+---
+
+## Project layout
+
+```
+hub/
+├── main.py                 FastAPI app, SSE, macOS port cleanup
+├── config.py               .env + accounts.json
+├── credentials.py          Keychain lookup
+├── setup.sh / run.sh
+├── accounts.example.json
+├── providers/
+│   ├── base.py             provider interface
+│   ├── imap_provider.py    IMAP + SMTP, stdlib only
+│   └── graph_provider.py   Microsoft Graph, device-code auth
+├── agents/
+│   ├── bus.py              SSE pub/sub  (ported from daily-hub)
+│   ├── registry.py         tile catalog — instances, not singletons
+│   ├── mail_agent.py       per-account poll loops
+│   └── ai_drafts.py        draft queue + approval gate
+├── routers/                tiles, mail, drafts, launcher, files
+└── static/
+    ├── style.css           ported from daily-hub (8 themes)
+    ├── hub.css             Hub's own component layer
+    ├── vendor/             GridStack, vendored so it works offline
+    └── js/
+        ├── grid.js         ported layout engine — see its header comment
+        ├── registry.js     tile registry + default column flow
+        ├── privacy.js      per-tile and global blanking
+        ├── util.js
+        └── tiles/          one module per tile type
+```
+
+## What came from daily-hub
+
+`static/style.css` and the layout logic in `static/js/grid.js`. The grid code was
+kept because it encodes three bugs that were already paid for once — layout drift
+from saving on the wrong event, hidden tiles colliding with visible ones, and the
+load-time shuffle. Its header comment explains each.
+
+Everything else is new. daily-hub's backend was Outlook COM, `agency.exe`, and
+Copilot CLI, none of which exist off a managed Windows box.

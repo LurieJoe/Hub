@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hub</title>
+  <link rel="stylesheet" href="/static/vendor/gridstack.min.css">
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/hub.css">
+</head>
+<body class="theme-light">
+
+  <header class="hub-header">
+    <h1>⚡ Hub</h1>
+    <button class="ws-btn" data-view="main">Main</button>
+    <button class="ws-btn" data-view="comms">Comms</button>
+    <button class="ws-btn" data-view="work">Work</button>
+    <span class="spacer"></span>
+    <select id="theme-select" title="Theme">
+      <option value="dark">Dark</option>
+      <option value="theme-light">Light</option>
+      <option value="theme-purple">Purple</option>
+      <option value="theme-green">Green</option>
+      <option value="theme-orange">Orange</option>
+      <option value="theme-teal">Teal</option>
+      <option value="theme-berry">Berry</option>
+      <option value="theme-cranberry">Cranberry</option>
+    </select>
+    <button id="privacy-btn" title="Hide every tile's contents (⇧⌘H)">👁 Privacy</button>
+    <button id="add-tile-btn" title="Add a tile">+ Add Tile</button>
+    <button id="reset-btn" title="Reset layout">Reset</button>
+  </header>
+
+  <div class="grid-stack" id="tile-grid"></div>
+
+  <!-- Add tile -->
+  <div class="modal hidden" id="add-tile-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span>Add a tile</span>
+        <button data-act="close-modal">✕</button>
+      </div>
+      <div class="modal-body" id="add-tile-list"></div>
+    </div>
+  </div>
+
+  <!-- Assign tile to views -->
+  <div class="modal hidden" id="assign-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span data-assign-title>Show in</span>
+        <button data-act="close-modal">✕</button>
+      </div>
+      <div class="modal-body" data-assign-body></div>
+      <div class="modal-foot">
+        <button data-act="close-modal">Cancel</button>
+        <button class="primary" id="assign-save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Compose / reply -->
+  <div class="modal hidden" id="compose-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span data-compose-title>New email</span>
+        <button data-act="close-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="compose-to">To (comma separated)</label>
+          <input id="compose-to" name="to" type="text" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="compose-subject">Subject</label>
+          <input id="compose-subject" name="subject" type="text" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="compose-body">Message</label>
+          <textarea id="compose-body" name="body" rows="9"></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button data-act="close-modal">Cancel</button>
+        <button class="primary" id="compose-send">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Move to folder -->
+  <div class="modal hidden" id="move-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span data-move-title>Move</span>
+        <button data-act="close-modal">✕</button>
+      </div>
+      <div class="modal-body" data-move-body></div>
+    </div>
+  </div>
+
+  <!-- Hidden files -->
+  <div class="modal hidden" id="hidden-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span>🙈 Hidden from Recent Files</span>
+        <button data-act="close-modal">✕</button>
+      </div>
+      <div class="modal-body" data-hidden-body></div>
+      <div class="modal-foot">
+        <button data-act="unhide-all">Restore all files</button>
+        <button data-act="close-modal">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden"></div>
+
+  <script src="/static/vendor/gridstack-all.js"></script>
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>
