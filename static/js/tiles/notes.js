@@ -9,7 +9,9 @@ export default {
     icon: '📝',
 
     header() {
-        return `<button class="tile-btn" data-act="clear" title="Clear">✕</button>`;
+        // Not ✕ — that's the tile-close button two slots along, and two
+        // identical ✕ in one header is a note waiting to be lost.
+        return `<button class="tile-btn" data-act="clear" title="Clear the note">🧹</button>`;
     },
 
     async mount(tile, body) {
@@ -28,6 +30,9 @@ export default {
 
     async action(tile, body, act) {
         if (act === 'clear') {
+            const existing = localStorage.getItem(KEY);
+            if (existing && existing.trim()
+                && !confirm('Clear this note? It is not recoverable.')) return;
             localStorage.removeItem(KEY);
             return this.mount(tile, body);
         }

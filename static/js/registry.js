@@ -51,13 +51,14 @@ function nextSlot(w, h) {
 export function moduleFor(type) { return TYPES[type]; }
 export function getMounted(id) { return mounted.get(id); }
 export function allMounted() { return [...mounted.values()]; }
+export function unmount(id) { mounted.delete(id); }
 
 /* The control strip, in one place. It used to be written out twice. */
 function controlsHtml(tile, mod) {
     return `
     ${mod.header ? mod.header(tile) : ''}
     <button class="tile-btn" data-act="privacy" title="Always hide this tile">👁</button>
-    <button class="tile-btn" data-act="assign" title="Which views show this">⊞</button>
+    <button class="tile-btn" data-act="assign" title="Which views show this tile">⊞</button>
     <button class="tile-btn" data-act="close" title="Remove tile">✕</button>`;
 }
 
@@ -126,8 +127,13 @@ export function createTile(tile) {
         }
         ev.stopPropagation();
 
-        if (act === 'close') return layout.removeTile(tile.instance_id);
         if (act === 'assign') return openAssign(tile);
+        if (act === 'close') {
+            // Removes the tile from THIS view only; other views keep it.
+            layout.removeFromView(tile.instance_id);
+            layout.detach(el);
+            return toast(`Removed "${tile.label}" from this view.`);
+        }
         if (act === 'privacy') {
             const now = privacy.toggleTile(tile.instance_id);
             return toast(now
@@ -150,28 +156,34 @@ function toast(text) {
     document.dispatchEvent(new CustomEvent('hub:toast', { detail: { text } }));
 }
 
-function openAssign(tile) {
-    const current = layout.tileViews(tile.instance_id);
-    const boxes = layout.views.map((v) => `
-    <label class="assign-row">
-      <input type="checkbox" value="${esc(v)}" ${current.includes(v) ? 'checked' : ''}>
-      ${esc(v)}
-    </label>`).join('');
 
+/* Which views show this tile. Edits the same per-view membership that Add Tile
+ * and ✕ use — it's just the quick way to set several at once. */
+function openAssign(tile) {
     const modal = document.getElementById('assign-modal');
-    modal.querySelector('[data-assign-title]').textContent = `Show "${tile.label}" in`;
-    modal.querySelector('[data-assign-body]').innerHTML = boxes;
+    const current = layout.getView();
+    const rows = layout.listViews().map((v) => {
+        const on = layout.isInView(tile.instance_id, v.id);
+        return `
+      <label class="assign-row">
+        <input type="checkbox" value="${esc(v.id)}" ${on ? 'checked' : ''}>
+        <span class="assign-name">${esc(v.name)}</span>
+        ${v.id === current ? '<span class="assign-current">viewing</span>' : ''}
+      </label>`;
+    }).join('');
+
+    modal.querySelector('[data-assign-title]').textContent = `Show "${tile.label}" on`;
+    modal.querySelector('[data-assign-body]').innerHTML = rows;
     modal.dataset.tileId = tile.instance_id;
     modal.classList.remove('hidden');
 }
 
 export async function mountAll(tiles) {
     resetFlow();
-    for (const tile of tiles) {
-        if (!layout.isPlaced(tile.instance_id)) continue;
-        const el = createTile(tile);
-        if (!el) continue;
-    }
+    // Every tile gets a DOM node; the view decides which are attached to the
+    // grid. That way switching views never has to build markup.
+    layout.seedMembers(tiles.map((t) => t.instance_id));
+    for (const tile of tiles) createTile(tile);
     layout.init();
     privacy.applyAll();
 

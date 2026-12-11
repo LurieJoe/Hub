@@ -92,6 +92,24 @@ def start() -> None:
     logger.info("Started %d mail poller(s)", len(_tasks))
 
 
+def add_account(account_id: str) -> None:
+    """Start polling an account that was created while Hub was running."""
+    if any(t.get_name() == f"mail:{account_id}" for t in _tasks):
+        return
+    _tasks.append(asyncio.create_task(_loop(account_id), name=f"mail:{account_id}"))
+    logger.info("Started poller for new account %s", account_id)
+
+
+def remove_account(account_id: str) -> None:
+    name = f"mail:{account_id}"
+    for t in list(_tasks):
+        if t.get_name() == name:
+            t.cancel()
+            _tasks.remove(t)
+    _snapshots.pop(account_id, None)
+    logger.info("Stopped poller for %s", account_id)
+
+
 async def refresh(account_id: str) -> dict:
     """Force an immediate poll — what the tile's refresh button calls."""
     await _poll_once(account_id)

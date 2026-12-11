@@ -98,33 +98,6 @@ you can edit them by hand.
 
 ---
 
-## Adding a mailbox
-
-Edit `accounts.json` (see `accounts.example.json` for every field), then store
-the password in your Keychain — it never goes in a file:
-
-```bash
-security add-generic-password -s "hub-mail" -a "<account-id>" -w
-```
-
-### Microsoft accounts (Graph)
-
-1. Azure Portal → **App registrations** → **New registration**. Free.
-2. Account type: *Personal Microsoft accounts only* for live.com/outlook.com;
-   *Accounts in this organizational directory* for a work mailbox.
-3. **Authentication** → Add a platform → **Mobile and desktop** → enable
-   *Allow public client flows*. No secret, no redirect URI.
-4. **API permissions** → Microsoft Graph → Delegated → `Mail.ReadWrite`,
-   `Mail.Send`, `User.Read`.
-5. Copy the Application (client) ID into the account's `client_id`.
-6. Set `tenant` to `consumers` for a personal account, or the tenant ID for work.
-7. Start Hub and hit `/api/mail/<id>/signin` — it returns a code and a URL.
-
-If step 7 says *"Need admin approval"*, that tenant has disabled user consent.
-That's a policy decision by their IT, not something to code around.
-
----
-
 ## AI replies
 
 Each mailbox has a three-rung toggle in its tile header (🤖):
@@ -144,13 +117,52 @@ off and everything else works.
 
 ---
 
-## Layout
+## Views, and adding tiles
 
-Three views — **Main**, **Comms**, **Work** — each with its own saved layout. The
-⊞ button on any tile chooses which views show it. **Reset** restores defaults.
+A **view** is a virtual desktop: its own set of tiles, its own saved layout. Hub
+starts with Main, Comms, and Work, and you can add, rename, or delete your own.
 
-Layout state lives in `localStorage`; accounts and shortcuts live server-side in
-`accounts.json`, so they survive clearing your browser.
+- **+** beside the tabs makes a new view. It starts empty.
+- **Double-click a tab** to rename it, or delete it from that dialog. Deleting a
+  view never deletes tiles — they stay on whatever other views hold them.
+- **+ Add Tile** offers whatever isn't on *the view you're looking at*, so an
+  empty view offers everything.
+- **✕** on a tile takes it off this view only.
+- **⊞** on a tile ticks it onto several views at once — the same membership,
+  edited in bulk.
+
+This is what makes views work for demos: build a view with just the tiles you
+want to show, switch to it, and your real board is untouched. Privacy mode
+covers the other case — hiding a tile you're still using.
+
+## Adding a mailbox
+
+**+ Add Tile → New mail account…** does the whole thing: label, address, host,
+password. The password goes straight into your login Keychain and the account id
+is slugged from the label, so a label like "Joe's Lurie Labs" becomes the id
+`joe-s-lurie-labs` rather than putting spaces and an apostrophe into URL paths.
+
+The same dialog lists your existing mailboxes with **Remove**. Removing one stops
+Hub reading it; the mailbox and the Keychain entry are untouched.
+
+You can still edit `accounts.json` by hand — `accounts.example.json` shows every
+field — but you no longer have to.
+
+### Microsoft accounts (Graph)
+
+1. Azure Portal → **App registrations** → **New registration**. Free.
+2. Account type: *Personal Microsoft accounts only* for live.com/outlook.com;
+   *Accounts in this organizational directory* for a work mailbox.
+3. **Authentication** → Add a platform → **Mobile and desktop** → enable
+   *Allow public client flows*. No secret, no redirect URI.
+4. **API permissions** → Microsoft Graph → Delegated → `Mail.ReadWrite`,
+   `Mail.Send`, `User.Read`.
+5. Paste the Application (client) ID into the Add-a-mailbox dialog, and set
+   **Tenant** to `consumers` for a personal account or the tenant ID for work.
+6. Open the new tile and sign in — Hub shows a code and a URL.
+
+If sign-in says *"Need admin approval"*, that tenant has disabled user
+consent. That's a policy decision by their IT, not something to code around.
 
 ---
 

@@ -12,9 +12,7 @@
 
   <header class="hub-header">
     <h1>⚡ Hub</h1>
-    <button class="ws-btn" data-view="main">Main</button>
-    <button class="ws-btn" data-view="comms">Comms</button>
-    <button class="ws-btn" data-view="work">Work</button>
+    <span id="view-tabs" class="view-tabs"></span>
     <span class="spacer"></span>
     <select id="theme-select" title="Theme">
       <option value="dark">Dark</option>
@@ -41,21 +39,6 @@
         <button data-act="close-modal">✕</button>
       </div>
       <div class="modal-body" id="add-tile-list"></div>
-    </div>
-  </div>
-
-  <!-- Assign tile to views -->
-  <div class="modal hidden" id="assign-modal">
-    <div class="modal-card">
-      <div class="modal-head">
-        <span data-assign-title>Show in</span>
-        <button data-act="close-modal">✕</button>
-      </div>
-      <div class="modal-body" data-assign-body></div>
-      <div class="modal-foot">
-        <button data-act="close-modal">Cancel</button>
-        <button class="primary" id="assign-save">Save</button>
-      </div>
     </div>
   </div>
 
@@ -109,6 +92,118 @@
       <div class="modal-foot">
         <button data-act="unhide-all">Restore all files</button>
         <button data-act="close-modal">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Which views show this tile -->
+  <div class="modal hidden" id="assign-modal">
+    <div class="modal-card" style="width:min(400px,92vw)">
+      <div class="modal-head">
+        <span data-assign-title>Show on</span>
+        <button data-act="close-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div data-assign-body></div>
+        <p class="hint">Unticking the view you're looking at takes the tile off
+          this board. It stays on any view still ticked.</p>
+      </div>
+      <div class="modal-foot">
+        <button data-act="close-modal">Cancel</button>
+        <button class="primary" id="assign-save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- New / rename view -->
+  <div class="modal hidden" id="view-modal">
+    <div class="modal-card" style="width:min(380px,92vw)">
+      <div class="modal-head">
+        <span data-view-title>New view</span>
+        <button data-act="close-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="view-name">Name</label>
+          <input id="view-name" name="view-name" type="text" autocomplete="off"
+                 placeholder="Demo, Morning, Client work…">
+        </div>
+        <p class="hint">A view is its own board — its own tiles and its own layout.
+          Tiles can live on several views at once.</p>
+      </div>
+      <div class="modal-foot">
+        <button id="view-delete" class="danger hidden">Delete</button>
+        <button data-act="close-modal">Cancel</button>
+        <button class="primary" id="view-save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- New mail account -->
+  <div class="modal hidden" id="account-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span>➕ Add a mailbox</span>
+        <button data-act="close-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="acc-label">Tile label</label>
+          <input id="acc-label" name="label" type="text" placeholder="Lurie Labs">
+        </div>
+        <div class="field">
+          <label for="acc-address">Email address</label>
+          <input id="acc-address" name="address" type="email" placeholder="you@example.com">
+        </div>
+        <div class="field">
+          <label for="acc-provider">Connection</label>
+          <select id="acc-provider" name="provider">
+            <option value="imap">IMAP — most hosts (IONOS, Fastmail, cPanel)</option>
+            <option value="graph">Microsoft Graph — Outlook.com or a work tenant</option>
+          </select>
+        </div>
+
+        <div class="field" data-when="imap">
+          <label for="acc-imap">IMAP host</label>
+          <input id="acc-imap" name="imap_host" type="text" placeholder="imap.ionos.com">
+        </div>
+        <div class="field" data-when="imap">
+          <label for="acc-smtp">SMTP host (blank to guess from IMAP)</label>
+          <input id="acc-smtp" name="smtp_host" type="text" placeholder="smtp.ionos.com">
+        </div>
+        <div class="field" data-when="imap">
+          <label for="acc-username">Username (blank to use the address)</label>
+          <input id="acc-username" name="username" type="text" autocomplete="off">
+        </div>
+        <div class="field" data-when="imap">
+          <label for="acc-password">Password or app password</label>
+          <input id="acc-password" name="password" type="password" autocomplete="new-password">
+          <p class="hint">Goes straight into your login Keychain. Hub never writes it to a file.</p>
+        </div>
+        <div class="field" data-when="imap">
+          <label for="acc-trash">Trash folder</label>
+          <input id="acc-trash" name="trash_folder" type="text" value="Trash">
+        </div>
+
+        <div class="field hidden" data-when="graph">
+          <label for="acc-client">Azure application (client) ID</label>
+          <input id="acc-client" name="client_id" type="text" autocomplete="off">
+        </div>
+        <div class="field hidden" data-when="graph">
+          <label for="acc-tenant">Tenant</label>
+          <input id="acc-tenant" name="tenant" type="text" value="consumers">
+          <p class="hint"><code>consumers</code> for outlook.com or live.com;
+            the tenant ID for a work account. You'll sign in from the tile.</p>
+        </div>
+
+        <div class="field">
+          <label for="acc-accent">Accent color (optional)</label>
+          <input id="acc-accent" name="accent" type="text" placeholder="#217346">
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button data-act="close-modal">Cancel</button>
+        <button class="primary" id="account-save">Add mailbox</button>
       </div>
     </div>
   </div>

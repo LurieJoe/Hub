@@ -2,6 +2,8 @@ __pycache__/
 *.pyc
 .env
 accounts.json
+accounts.json.bak
 state/
 *.log
 .DS_Store
+.venv/

@@ -260,7 +260,11 @@ body {
 
 /* ─── Inputs ───────────────────────────────────────── */
 
-.draft-body, .notes-area, .modal textarea, .modal input {
+/* Checkboxes and radios are excluded: a width:100% checkbox still paints a
+ * small box but occupies the whole row, which shoved every label to the far
+ * right of the dialog. */
+.draft-body, .notes-area, .modal textarea,
+.modal input:not([type="checkbox"]):not([type="radio"]) {
     width: 100%;
     background: var(--bg-body);
     color: var(--text-primary);
@@ -280,7 +284,8 @@ body {
     resize: none;
 }
 
-.draft-body:focus, .notes-area:focus, .modal textarea:focus, .modal input:focus {
+.draft-body:focus, .notes-area:focus, .modal textarea:focus,
+.modal input:not([type="checkbox"]):not([type="radio"]):focus {
     outline: none;
     border-color: var(--accent);
 }
@@ -351,11 +356,33 @@ body {
 .assign-row {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 6px 0;
-    font-size: 0.84rem;
-    text-transform: capitalize;
+    gap: 10px;
+    padding: 9px 10px;
+    margin-bottom: 2px;
+    border-radius: 6px;
+    font-size: 0.86rem;
     cursor: pointer;
+    user-select: none;
+    transition: background 0.12s;
+}
+.assign-row:hover { background: var(--item-hover); }
+
+.assign-row input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    flex: 0 0 auto;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.assign-row .assign-name { flex: 1 1 auto; }
+
+.assign-row .assign-current {
+    font-size: 0.68rem;
+    color: var(--text-faint);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
 }
 
 /* ─── Toast ────────────────────────────────────────── */
@@ -447,3 +474,37 @@ body {
     margin-bottom: 4px;
 }
 .section-label:first-child { padding-top: 0; }
+
+/* ─── View tabs ────────────────────────────────────────── */
+
+.view-tabs { display: inline-flex; gap: 6px; align-items: center; }
+#add-view-btn { font-weight: 700; padding: 5px 9px; }
+
+/* ─── Form bits ────────────────────────────────────────── */
+
+.modal select {
+    width: 100%;
+    background: var(--bg-body);
+    color: var(--text-primary);
+    border: 1px solid var(--tile-border);
+    border-radius: 6px;
+    padding: 7px 9px;
+    font-family: inherit;
+    font-size: 0.8rem;
+}
+.modal select:focus { outline: none; border-color: var(--accent); }
+
+.hint {
+    font-size: 0.7rem;
+    color: var(--text-faint);
+    margin: 4px 0 0;
+    line-height: 1.45;
+}
+.hint code {
+    background: var(--overlay-btn-bg);
+    padding: 1px 4px;
+    border-radius: 3px;
+}
+
+.modal-foot .danger { margin-right: auto; color: #f87171; }
+.modal-foot .danger:hover { background: var(--close-hover-bg); }
