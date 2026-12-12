@@ -123,6 +123,87 @@ off and everything else works.
 
 ---
 
+## Calendar
+
+Merges every calendar you connect into one list, grouped by day, colour-coded
+per calendar. Shows all-day events, dims anything already finished, and
+highlights what starts within the hour.
+
+Two kinds of source:
+
+**The Mac's own calendars**, read through EventKit. No account, no API, nothing
+leaves the machine. EventKit rather than scripting Calendar.app because
+AppleScript is slow over a date range and expands recurring events badly — a
+"today" view that silently drops your recurring standup is worse than no view.
+
+Two one-time costs: `pyobjc-framework-EventKit` (installed by `setup.sh` on
+macOS) and a permission prompt, attributed to whatever you launch Hub from,
+usually Terminal. If denied, the tile says where to fix it: System Settings →
+Privacy & Security → Calendars.
+
+**Any CalDAV account** — IONOS webmail, Fastmail, Nextcloud, a self-hosted
+server. The **+** button on the tile adds one. There's no IONOS-specific code:
+IONOS publishes a *per-mailbox* CalDAV address you copy out of webmail rather
+than one fixed server URL, so a pasted URL covers it and everything else too.
+
+If the calendar belongs to a mailbox you've already added, pick it from the
+password dropdown and Hub reuses the password already in your Keychain rather
+than asking again. Recurring events are expanded by the server, which is far
+more reliable than interpreting RRULE and EXDATE locally.
+
+A source that fails doesn't hide the ones that work — each reports its own
+status, and failures show as a warning line above the events. A source whose
+calendars all fail to load reports the error rather than quietly showing zero
+events, which would look identical to an empty day.
+
+### Colours
+
+Each calendar keeps its own colour where the source publishes one (EventKit
+always does; CalDAV servers often do). Where two calendars would collide — a
+server colour matching an assigned one, or the same scheme used in two accounts
+— the later one moves to a free palette entry, because colour-coding only works
+if the colours differ. Calendars sharing a name across sources are qualified in
+the legend, so "Mac · Lurie Labs" and "Lurie Labs (IONOS) · Lurie Labs" stay
+distinguishable.
+
+Adjust the span or hide a calendar via `calendar` in `accounts.json`:
+
+```json
+"calendar": {
+  "days": 3,
+  "sources": [
+    { "id": "macos", "type": "macos", "label": "Mac" },
+    { "id": "lurie-labs", "type": "caldav", "label": "Lurie Labs",
+      "url": "https://…", "username": "you@example.com",
+      "secret_ref": "lurie-labs" }
+  ]
+}
+```
+
+---
+
+## Deadlines and renewals
+
+Three sources, one list sorted by what bites first:
+
+- **Dates you type in** — an annual report, an insurance renewal, a filing fee.
+- **TLS certificate expiry**, read straight off the live handshake.
+- **Domain registration expiry** via RDAP.
+
+RDAP rather than WHOIS: WHOIS is free text that differs per registrar and needs
+a parser per format, while RDAP is the IETF replacement, returns typed JSON, and
+needs no key. Dates from every source are normalized to your local timezone —
+registries publish the same instant in different offsets, and taking the date off
+whatever arrives makes two registrars disagree by a day about the same moment.
+
+Rows are banded: overdue, within 14 days, within 45, and beyond. Anything that
+couldn't be dated sorts last with a reason rather than pretending to be urgent.
+
+The **+** button adds either a domain (which yields both a cert row and a
+registration row) or a dated item.
+
+---
+
 ## Views, and adding tiles
 
 A **view** is a virtual desktop: its own set of tiles, its own saved layout. Hub
@@ -196,6 +277,8 @@ hub/
 ├── accounts.example.json
 ├── providers/
 │   ├── base.py             provider interface
+│   ├── macos_calendar.py   EventKit reader
+│   ├── calendar_sources.py macOS + CalDAV sources, colour assignment
 │   ├── imap_provider.py    IMAP + SMTP, stdlib only
 │   └── graph_provider.py   Microsoft Graph, device-code auth
 ├── agents/
@@ -203,7 +286,8 @@ hub/
 │   ├── registry.py         tile catalog — instances, not singletons
 │   ├── mail_agent.py       per-account poll loops
 │   └── ai_drafts.py        draft queue + approval gate
-├── routers/                tiles, mail, drafts, launcher, files
+├── routers/                tiles, mail, drafts, launcher, files,
+│                           calendar, deadlines
 └── static/
     ├── style.css           ported from daily-hub (8 themes)
     ├── hub.css             Hub's own component layer

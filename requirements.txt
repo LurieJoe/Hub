@@ -4,3 +4,11 @@ sse-starlette==2.1.0
 python-dotenv==1.0.1
 httpx==0.27.0
 msal==1.31.0
+
+# CalDAV calendars (IONOS webmail, Fastmail, Nextcloud, anything standard)
+caldav==3.7.0
+icalendar==7.3.3
+
+# macOS only — the Calendar tile reads EventKit through this. Everything else
+# works without it; the tile just reports that it's missing.
+pyobjc-framework-EventKit==11.1; sys_platform == "darwin"

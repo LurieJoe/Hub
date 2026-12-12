@@ -38,15 +38,30 @@ settings = Settings()
 def load_accounts() -> dict:
     """Read accounts.json. Returns the default skeleton if it doesn't exist yet."""
     if not ACCOUNTS_FILE.exists():
-        return {"mail": [], "shortcuts": [], "files": {"hidden": [], "exclude": []}}
+        return {"mail": [], "shortcuts": [],
+            "files": {"hidden": [], "exclude": []},
+            "calendar": {"days": 3, "exclude": [],
+                         "sources": [{"id": "macos", "type": "macos",
+                                      "label": "Mac"}]},
+            "deadlines": {"items": [], "domains": []}}
     try:
         with open(ACCOUNTS_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
     except (json.JSONDecodeError, OSError):
-        return {"mail": [], "shortcuts": [], "files": {"hidden": [], "exclude": []}}
+        return {"mail": [], "shortcuts": [],
+            "files": {"hidden": [], "exclude": []},
+            "calendar": {"days": 3, "exclude": [],
+                         "sources": [{"id": "macos", "type": "macos",
+                                      "label": "Mac"}]},
+            "deadlines": {"items": [], "domains": []}}
     data.setdefault("mail", [])
     data.setdefault("shortcuts", [])
     data.setdefault("files", {"hidden": [], "exclude": []})
+    data.setdefault("calendar", {"days": 3, "exclude": [],
+                                 "sources": [{"id": "macos",
+                                              "type": "macos",
+                                              "label": "Mac"}]})
+    data.setdefault("deadlines", {"items": [], "domains": []})
     return data
 
 

@@ -44,9 +44,24 @@ if [[ ! -d .venv ]]; then
   ./setup.sh
 fi
 
-say "Starting Hub"
 # shellcheck disable=SC1091
 source .venv/bin/activate
+
+# Reinstall only when requirements.txt actually changed — comparing a hash is
+# instant, whereas pip has to think about it every time.
+REQ_HASH="$(shasum requirements.txt | cut -d" " -f1)"
+STAMP=".venv/.requirements-hash"
+if [[ ! -f "$STAMP" ]] || [[ "$(cat "$STAMP")" != "$REQ_HASH" ]]; then
+  say "Dependencies changed — installing"
+  if python -m pip install --quiet -r requirements.txt; then
+    echo "$REQ_HASH" > "$STAMP"
+  else
+    warn "Some dependencies failed to install; starting anyway."
+    warn "Tiles that need them will say so."
+  fi
+fi
+
+say "Starting Hub"
 python main.py > hub.log 2>&1 &
 NEW_PID=$!
 
@@ -81,6 +96,9 @@ check "/api/tiles/accounts/mail" "add and remove mailboxes"
 check "/folders"                 "mail folders"
 check "/move"                    "move message to folder"
 check "/api/files/hide"          "hide recent files"
+check "/api/calendar/events"     "calendar"
+check "/api/calendar/sources"    "calendar accounts"
+check "/api/deadlines"           "deadlines and renewals"
 
 echo
 say "Reload the browser tab to be sure the front end matches."

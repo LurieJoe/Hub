@@ -41,5 +41,39 @@
       "path": "/System/Applications/Utilities/Terminal.app",
       "icon": "⌨️"
     }
-  ]
+  ],
+  "calendar": {
+    "days": 3,
+    "sources": [
+      {
+        "id": "macos",
+        "type": "macos",
+        "label": "Mac"
+      },
+      {
+        "id": "lurie-labs",
+        "type": "caldav",
+        "label": "Lurie Labs",
+        "url": "https://PASTE-THE-CALDAV-URL-FROM-WEBMAIL",
+        "username": "you@example.com",
+        "secret_ref": "lurie-labs"
+      }
+    ]
+  },
+  "deadlines": {
+    "items": [
+      {
+        "label": "MA annual report",
+        "date": "2027-03-15",
+        "note": "$500 filing fee"
+      }
+    ],
+    "domains": [
+      "example.com"
+    ]
+  },
+  "files": {
+    "hidden": [],
+    "exclude": []
+  }
 }

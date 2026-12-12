@@ -13,10 +13,13 @@ import mail from './tiles/mail.js';
 import shortcuts from './tiles/shortcuts.js';
 import files from './tiles/files.js';
 import drafts from './tiles/drafts.js';
+import calendar from './tiles/calendar.js';
+import deadlines from './tiles/deadlines.js';
 import notes from './tiles/notes.js';
 
 const TYPES = Object.fromEntries(
-    [mail, shortcuts, files, drafts, notes].map((m) => [m.type, m]),
+    [mail, shortcuts, files, drafts, notes, calendar, deadlines]
+        .map((m) => [m.type, m]),
 );
 
 /** instance_id -> {tile, module, bodyEl} */

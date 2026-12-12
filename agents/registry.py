@@ -80,6 +80,16 @@ def catalog() -> list[dict]:
         "config": {}, "default": {"w": 3, "h": 3},
     })
     tiles.append({
+        "type": "calendar", "instance_id": "calendar", "label": "Calendar",
+        "config": {}, "default": {"w": 3, "h": 4},
+    })
+    tiles.append({
+        "type": "deadlines", "instance_id": "deadlines", "label": "Deadlines",
+        # Two rows per domain (cert + registration) adds up fast, and the
+        # urgent ones sort to the top — so show enough not to hide them.
+        "config": {}, "default": {"w": 3, "h": 4},
+    })
+    tiles.append({
         "type": "drafts", "instance_id": "drafts", "label": "AI Drafts",
         "config": {}, "default": {"w": 3, "h": 3},
     })

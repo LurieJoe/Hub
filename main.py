@@ -22,7 +22,8 @@ from sse_starlette.sse import EventSourceResponse
 from agents import bus, mail_agent, registry
 from config import ROOT, settings
 from routers import (
-    drafts_router, files_router, launcher_router, mail_router, tiles_router,
+    calendar_router, deadlines_router, drafts_router, files_router,
+    launcher_router, mail_router, tiles_router,
 )
 
 logging.basicConfig(level=logging.INFO,
@@ -90,6 +91,8 @@ app.include_router(mail_router.router)
 app.include_router(drafts_router.router)
 app.include_router(launcher_router.router)
 app.include_router(files_router.router)
+app.include_router(calendar_router.router)
+app.include_router(deadlines_router.router)
 
 
 @app.get("/api/events")

@@ -539,3 +539,93 @@ body {
     0%   { background-position: -50% 0; }
     100% { background-position: 150% 0; }
 }
+
+/* ─── Calendar tile ────────────────────────────────────── */
+
+.cal-dot {
+    display: inline-block;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    margin-right: 6px;
+    flex: 0 0 auto;
+}
+
+.cal-event .mail-sender { white-space: normal; }
+.cal-past { opacity: 0.45; }
+
+.cal-soon {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+/* ─── Deadlines tile ───────────────────────────────────── */
+
+.deadline { border-left: 3px solid transparent; }
+.deadline .deadline-days { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+.deadline-overdue { border-left-color: #dc2626; }
+.deadline-overdue .deadline-days { color: #dc2626; }
+
+.deadline-urgent  { border-left-color: #ea580c; }
+.deadline-urgent .deadline-days { color: #ea580c; }
+
+.deadline-soon    { border-left-color: #ca8a04; }
+.deadline-soon .deadline-days { color: #ca8a04; }
+
+.deadline-ok      { border-left-color: transparent; }
+.deadline-ok .deadline-days { color: var(--text-faint); }
+
+.deadline-unknown .deadline-days { color: var(--text-faint); }
+
+/* ─── Calendar legend and warnings ─────────────────────── */
+
+.cal-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding: 7px 12px;
+    border-bottom: 1px solid var(--separator);
+    background: var(--tile-header-bg);
+}
+
+.cal-legend-item {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.cal-warning {
+    padding: 6px 12px;
+    font-size: 0.72rem;
+    color: #ea580c;
+    background: var(--item-hover);
+    border-bottom: 1px solid var(--separator);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.calsource-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 2px;
+    border-bottom: 1px solid var(--item-border);
+    font-size: 0.82rem;
+}
+.calsource-row .calsource-name { flex: 1 1 auto; }
+.calsource-row button {
+    background: var(--overlay-btn-bg);
+    color: var(--text-secondary);
+    border: none;
+    border-radius: 4px;
+    padding: 2px 9px;
+    font-size: 0.72rem;
+    cursor: pointer;
+}
+.calsource-row button:hover {
+    background: var(--close-hover-bg);
+    color: var(--close-hover-color);
+}

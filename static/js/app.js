@@ -378,6 +378,136 @@ function refreshFilesTile() {
     if (entry) entry.module.refresh(entry.tile, entry.bodyEl);
 }
 
+/* --- calendar sources --- */
+
+async function openCalendarSources() {
+    const modal = document.getElementById('calsource-modal');
+    modal.querySelectorAll('input').forEach((i) => { i.value = ''; });
+    modal.classList.remove('hidden');
+
+    const list = modal.querySelector('#calsource-list');
+    const link = modal.querySelector('[name=cs-link]');
+    list.innerHTML = '<p class="tile-placeholder">Loading…</p>';
+
+    try {
+        const { sources, mail_accounts } = await api('/api/calendar/sources');
+        list.innerHTML = '<div class="section-label">Connected</div>'
+            + sources.map((s) => `
+          <div class="calsource-row">
+            <span class="cal-dot" style="background:${esc(s.color || '#888')}"></span>
+            <span class="calsource-name">${esc(s.label)}
+              <span class="hint" style="display:inline">${esc(s.type)}</span></span>
+            ${s.type === 'macos' ? ''
+              : `<button data-remove-source="${esc(s.id)}">Remove</button>`}
+          </div>`).join('');
+
+        // Offer any IMAP mailbox whose password is already in the Keychain.
+        link.innerHTML = '<option value="">Type it below</option>'
+            + mail_accounts.map((a) => `
+          <option value="${esc(a.id)}">Reuse ${esc(a.label)} (${esc(a.address)})</option>`
+            ).join('');
+        syncCalSourceFields();
+    } catch (e) {
+        list.innerHTML = `<p class="tile-placeholder" style="color:#f87171">${esc(e.message)}</p>`;
+    }
+}
+
+function syncCalSourceFields() {
+    const modal = document.getElementById('calsource-modal');
+    const linked = modal.querySelector('[name=cs-link]').value !== '';
+    modal.querySelectorAll('[data-cs="manual"]')
+        .forEach((el) => el.classList.toggle('hidden', linked));
+}
+
+function refreshCalendarTile() {
+    const entry = registry.allMounted().find((m) => m.tile.type === 'calendar');
+    if (entry) entry.module.refresh(entry.tile, entry.bodyEl, { force: true });
+}
+
+async function saveCalendarSource() {
+    const modal = document.getElementById('calsource-modal');
+    const val = (n) => modal.querySelector(`[name=${n}]`).value.trim();
+    const btn = document.getElementById('cs-save');
+
+    if (!val('cs-url')) return toast('Paste the CalDAV URL.');
+
+    btn.disabled = true;
+    btn.textContent = 'Connecting…';
+    try {
+        const res = await api('/api/calendar/sources', {
+            method: 'POST',
+            body: JSON.stringify({
+                label: val('cs-label'),
+                url: val('cs-url'),
+                username: val('cs-username'),
+                password: modal.querySelector('[name=cs-password]').value,
+                link_account: val('cs-link'),
+                color: val('cs-color'),
+            }),
+        });
+        modal.querySelector('[name=cs-password]').value = '';
+        modal.classList.add('hidden');
+        refreshCalendarTile();
+        toast(`${res.label} connected — ${res.detail}.`);
+    } catch (e) {
+        toast(e.message);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Connect';
+    }
+}
+
+/* --- add a deadline or domain --- */
+
+function openDeadlineForm(tileId) {
+    const modal = document.getElementById('deadline-modal');
+    modal.dataset.tileId = tileId || '';
+    modal.querySelectorAll('input').forEach((i) => { i.value = ''; });
+    modal.querySelector('[name=dl-kind]').value = 'domain';
+    syncDeadlineFields();
+    modal.classList.remove('hidden');
+    setTimeout(() => modal.querySelector('[name=dl-domain]').focus(), 50);
+}
+
+function syncDeadlineFields() {
+    const modal = document.getElementById('deadline-modal');
+    const kind = modal.querySelector('[name=dl-kind]').value;
+    modal.querySelectorAll('[data-dl]').forEach((el) => {
+        el.classList.toggle('hidden', el.dataset.dl !== kind);
+    });
+}
+
+async function saveDeadline() {
+    const modal = document.getElementById('deadline-modal');
+    const kind = modal.querySelector('[name=dl-kind]').value;
+    const val = (n) => modal.querySelector(`[name=${n}]`).value.trim();
+    const btn = document.getElementById('dl-save');
+
+    btn.disabled = true;
+    try {
+        if (kind === 'domain') {
+            if (!val('dl-domain')) return toast('Enter a domain.');
+            await api('/api/deadlines/domains', {
+                method: 'POST', body: JSON.stringify({ domain: val('dl-domain') }) });
+        } else {
+            if (!val('dl-label')) return toast('Give it a label.');
+            if (!val('dl-date')) return toast('Pick a date.');
+            await api('/api/deadlines/items', {
+                method: 'POST',
+                body: JSON.stringify({ label: val('dl-label'), date: val('dl-date'),
+                                       note: val('dl-note') }) });
+        }
+        modal.classList.add('hidden');
+        const entry = registry.allMounted().find((m) => m.tile.type === 'deadlines');
+        if (entry) entry.module.refresh(entry.tile, entry.bodyEl);
+        toast('Tracking it.');
+    } catch (e) {
+        toast(e.message);
+    } finally {
+        btn.disabled = false;
+    }
+}
+
 /* --- live updates --- */
 
 function startSse() {
@@ -567,9 +697,32 @@ function wireChrome() {
     });
 
     document.getElementById('compose-send')?.addEventListener('click', sendCompose);
+    document.getElementById('dl-save')?.addEventListener('click', saveDeadline);
+    document.getElementById('cs-save')?.addEventListener('click', saveCalendarSource);
+    document.getElementById('calsource-modal')
+        ?.querySelector('[name=cs-link]')
+        ?.addEventListener('change', syncCalSourceFields);
+    document.getElementById('calsource-list')?.addEventListener('click', async (ev) => {
+        const id = ev.target.closest('[data-remove-source]')?.dataset?.removeSource;
+        if (!id) return;
+        if (!confirm('Remove this calendar account from Hub?')) return;
+        try {
+            await api('/api/calendar/sources/remove', {
+                method: 'POST', body: JSON.stringify({ id }) });
+            await openCalendarSources();
+            refreshCalendarTile();
+            toast('Removed.');
+        } catch (e) { toast(e.message); }
+    });
+    document.getElementById('deadline-modal')
+        ?.querySelector('[name=dl-kind]')
+        ?.addEventListener('change', syncDeadlineFields);
 
     document.addEventListener('hub:toast', (ev) => toast(ev.detail.text));
     document.addEventListener('hub:move', (ev) => openMove(ev.detail));
+    document.addEventListener('hub:add-calendar', () => openCalendarSources());
+    document.addEventListener('hub:add-deadline',
+        (ev) => openDeadlineForm(ev.detail.tileId));
     document.addEventListener('hub:hidden-files',
         (ev) => openHiddenFiles(ev.detail.tileId));
     document.addEventListener('hub:compose', (ev) => openCompose(ev.detail));

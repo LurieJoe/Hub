@@ -224,6 +224,105 @@
     </div>
   </div>
 
+  <!-- Add a deadline or domain -->
+  <div class="modal hidden" id="deadline-modal">
+    <div class="modal-card" style="width:min(420px,92vw)">
+      <div class="modal-head">
+        <span>⏳ Track something</span>
+        <button data-act="close-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="dl-kind">What is it?</label>
+          <select id="dl-kind" name="dl-kind">
+            <option value="domain">A domain — track its cert and renewal</option>
+            <option value="item">A date — filing, renewal, anything</option>
+          </select>
+        </div>
+
+        <div class="field" data-dl="domain">
+          <label for="dl-domain">Domain</label>
+          <input id="dl-domain" name="dl-domain" type="text" placeholder="lurielabs.com">
+          <p class="hint">Adds two rows: TLS certificate expiry read from the live
+            connection, and registration expiry from RDAP.</p>
+        </div>
+
+        <div class="field hidden" data-dl="item">
+          <label for="dl-label">Label</label>
+          <input id="dl-label" name="dl-label" type="text"
+                 placeholder="MA annual report">
+        </div>
+        <div class="field hidden" data-dl="item">
+          <label for="dl-date">Date</label>
+          <input id="dl-date" name="dl-date" type="date">
+        </div>
+        <div class="field hidden" data-dl="item">
+          <label for="dl-note">Note (optional)</label>
+          <input id="dl-note" name="dl-note" type="text" placeholder="$500 filing fee">
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button data-act="close-modal">Cancel</button>
+        <button class="primary" id="dl-save">Track it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add a calendar account -->
+  <div class="modal hidden" id="calsource-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span>📅 Add a calendar account</span>
+        <button data-act="close-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="calsource-list"></div>
+
+        <div class="section-label">Add a CalDAV calendar</div>
+        <div class="field">
+          <label for="cs-label">Label</label>
+          <input id="cs-label" name="cs-label" type="text" placeholder="Lurie Labs">
+        </div>
+        <div class="field">
+          <label for="cs-url">CalDAV URL</label>
+          <input id="cs-url" name="cs-url" type="text"
+                 placeholder="https://…">
+          <p class="hint">In IONOS webmail, open the calendar and copy the
+            CalDAV address for it — each mailbox has its own. Fastmail,
+            Nextcloud, and anything else standard work the same way.</p>
+        </div>
+        <div class="field">
+          <label for="cs-link">Password</label>
+          <select id="cs-link" name="cs-link">
+            <option value="">Type it below</option>
+          </select>
+          <p class="hint">If this calendar belongs to a mailbox you've already
+            added, reuse its saved password instead of entering it again.</p>
+        </div>
+        <div class="field" data-cs="manual">
+          <label for="cs-username">Username</label>
+          <input id="cs-username" name="cs-username" type="text"
+                 placeholder="you@example.com">
+        </div>
+        <div class="field" data-cs="manual">
+          <label for="cs-password">Password</label>
+          <input id="cs-password" name="cs-password" type="password"
+                 autocomplete="new-password">
+        </div>
+        <div class="field">
+          <label for="cs-color">Colour override (optional)</label>
+          <input id="cs-color" name="cs-color" type="text" placeholder="#217346">
+          <p class="hint">Leave blank to use each calendar's own colour from the
+            server, or an assigned one if it doesn't publish any.</p>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button data-act="close-modal">Cancel</button>
+        <button class="primary" id="cs-save">Connect</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="hidden"></div>
 
   <script src="/static/vendor/gridstack-all.js"></script>
