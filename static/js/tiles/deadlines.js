@@ -28,10 +28,11 @@ export default {
         await this.refresh(tile, body);
     },
 
-    async refresh(tile, body) {
+    async refresh(tile, body, opts = {}) {
         let data;
         try {
-            data = await api('/api/deadlines');
+            data = await api(
+                `/api/deadlines${opts.force ? '?refresh=true' : ''}`);
         } catch (e) {
             body.innerHTML = errorBox(e.message);
             return;
@@ -62,8 +63,10 @@ export default {
 
     async action(tile, body, act, target) {
         if (act === 'refresh') {
-            body.innerHTML = spinner('Refreshing…');
-            return this.refresh(tile, body);
+            // Force past the cache — the usual reason to press this is that
+            // something errored and you want it tried again.
+            body.innerHTML = spinner('Re-checking…');
+            return this.refresh(tile, body, { force: true });
         }
         if (act === 'add') {
             return document.dispatchEvent(new CustomEvent('hub:add-deadline',

@@ -202,6 +202,17 @@ couldn't be dated sorts last with a reason rather than pretending to be urgent.
 The **+** button adds either a domain (which yields both a cert row and a
 registration row) or a dated item.
 
+**Retrying.** Certificates are checked on every load. Registration lookups are
+cached for six hours, because a renewal date doesn't move — but a *failed*
+lookup is only held for two minutes, so a timeout clears itself rather than
+pinning the row to an error all day. A timed-out RDAP call is retried once
+before it's reported at all. Pressing **↻** forces a fresh lookup of everything,
+ignoring the cache entirely, which is usually why you're pressing it.
+
+A domain that neither resolves nor appears in RDAP is reported as "no such
+domain — check the spelling", since that combination is nearly always a typo
+rather than two coincidental failures.
+
 ---
 
 ## Views, and adding tiles

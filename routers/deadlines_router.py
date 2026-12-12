@@ -28,7 +28,12 @@ router = APIRouter(prefix="/api/deadlines", tags=["deadlines"])
 logger = logging.getLogger("hub")
 
 RDAP = "https://rdap.org/domain/{domain}"
+
+# A registration date is stable for months, so a long cache is right — but only
+# for answers. Caching a timeout for six hours means a blip pins the row to an
+# error until tomorrow, and the refresh button appears broken.
 _CACHE_TTL = 6 * 3600
+_ERROR_TTL = 120
 _cache: dict[str, tuple[float, dict]] = {}
 
 
@@ -118,26 +123,42 @@ def _parse_rdap_expiry(payload: dict) -> date | None:
     return None
 
 
-async def _domain_expiry(domain: str) -> tuple[date | None, str]:
+async def _rdap_once(domain: str) -> tuple[date | None, str]:
+    async with httpx.AsyncClient(timeout=25, follow_redirects=True) as c:
+        r = await c.get(RDAP.format(domain=domain),
+                        headers={"Accept": "application/rdap+json"})
+    if r.status_code == 404:
+        return None, "not registered"
+    if r.status_code != 200:
+        return None, f"RDAP returned {r.status_code}"
+    expires = _parse_rdap_expiry(r.json())
+    return expires, "" if expires else "no expiry published"
+
+
+async def _domain_expiry(domain: str, force: bool = False) -> tuple[date | None, str]:
     now = datetime.now(timezone.utc).timestamp()
     hit = _cache.get(domain)
-    if hit and (now - hit[0]) < _CACHE_TTL:
-        cached = hit[1]
-        return cached.get("expires"), cached.get("error", "")
+    if hit and not force:
+        age = now - hit[0]
+        ttl = _ERROR_TTL if hit[1].get("error") else _CACHE_TTL
+        if age < ttl:
+            return hit[1].get("expires"), hit[1].get("error", "")
 
-    try:
-        async with httpx.AsyncClient(timeout=15, follow_redirects=True) as c:
-            r = await c.get(RDAP.format(domain=domain),
-                            headers={"Accept": "application/rdap+json"})
-        if r.status_code == 404:
-            result = (None, "not found in RDAP")
-        elif r.status_code != 200:
-            result = (None, f"RDAP returned {r.status_code}")
-        else:
-            expires = _parse_rdap_expiry(r.json())
-            result = (expires, "" if expires else "no expiry published")
-    except Exception as e:
-        result = (None, f"lookup failed: {type(e).__name__}")
+    result: tuple[date | None, str] = (None, "")
+    # rdap.org fans out to each registry, and a slow registry shows up as a
+    # timeout rather than an answer. One retry turns most of those into data.
+    for attempt in (1, 2):
+        try:
+            result = await _rdap_once(domain)
+            break
+        except (httpx.ReadTimeout, httpx.ConnectTimeout, httpx.PoolTimeout):
+            if attempt == 2:
+                result = (None, "timed out — will retry")
+            else:
+                await asyncio.sleep(1.5)
+        except Exception as e:
+            result = (None, f"lookup failed: {type(e).__name__}")
+            break
 
     _cache[domain] = (now, {"expires": result[0], "error": result[1]})
     return result
@@ -146,8 +167,10 @@ async def _domain_expiry(domain: str) -> tuple[date | None, str]:
 # --- the list ------------------------------------------------------------
 
 @router.get("")
-async def deadlines():
+async def deadlines(refresh: bool = False):
     prefs = _prefs()
+    if refresh:
+        _cache.clear()
     rows: list[dict] = []
 
     for item in prefs["items"]:
@@ -171,10 +194,17 @@ async def deadlines():
     if domains:
         cert_results = await asyncio.gather(
             *[asyncio.to_thread(_cert_expiry, d) for d in domains])
-        reg_results = await asyncio.gather(*[_domain_expiry(d) for d in domains])
+        reg_results = await asyncio.gather(
+            *[_domain_expiry(d, force=refresh) for d in domains])
 
         for domain, (cert_date, cert_err), (reg_date, reg_err) in zip(
                 domains, cert_results, reg_results):
+            # Nothing resolves and nothing is registered: almost always a typo,
+            # which is a far more useful thing to say than two separate errors.
+            if (cert_date is None and reg_date is None
+                    and "unreachable" in cert_err and "not registered" in reg_err):
+                cert_err = reg_err = "no such domain — check the spelling"
+
             cert_days = _days_until(cert_date) if cert_date else None
             rows.append({
                 "kind": "cert",
