@@ -117,10 +117,13 @@ export function createTile(tile) {
             // mail folder, whatever the tile marked up as selectable.
             const row = ev.target.closest('[data-path], [data-folder]');
             if (row && mod.action) {
+                el.classList.add('tile-busy');
                 try {
                     await mod.action(tile, bodyEl, '', ev.target);
                 } catch (e) {
                     toast(e.message);
+                } finally {
+                    el.classList.remove('tile-busy');
                 }
             }
             return;
@@ -142,10 +145,18 @@ export function createTile(tile) {
         }
 
         if (!mod.action) return;
+
+        // Every tile action that reaches the network needs to say so. Without
+        // this, a click on ← Inbox or ✓ left the old content sitting there
+        // while IMAP reconnected — indistinguishable from a dead button. It
+        // also blocks a second click landing on a row that's about to change.
+        el.classList.add('tile-busy');
         try {
             await mod.action(tile, bodyEl, act, ev.target);
         } catch (e) {
             toast(e.message);
+        } finally {
+            el.classList.remove('tile-busy');
         }
     });
 

@@ -127,6 +127,9 @@ export default {
 
         if (act === 'back-to-inbox') {
             viewing.delete(tile.instance_id);
+            // Replace the folder list straight away — leaving it on screen
+            // during the refetch is what made this look like a dead button.
+            body.innerHTML = spinner('Loading inbox…');
             return this.refresh(tile, body);
         }
 

@@ -508,3 +508,34 @@ body {
 
 .modal-foot .danger { margin-right: auto; color: #f87171; }
 .modal-foot .danger:hover { background: var(--close-hover-bg); }
+
+/* ─── Busy state ───────────────────────────────────────
+ * Applied while a tile action is in flight. IMAP opens a fresh connection per
+ * operation, so "instant" locally is a second or more against a real server. */
+
+.tile-busy .tile-body {
+    opacity: 0.5;
+    pointer-events: none;          /* also stops a second click mid-refresh */
+    transition: opacity 0.1s;
+}
+
+.tile-busy .tile-header::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    background: linear-gradient(90deg,
+        transparent, var(--accent), transparent);
+    background-size: 50% 100%;
+    background-repeat: no-repeat;
+    animation: tile-busy-sweep 1s linear infinite;
+}
+
+.tile-header { position: relative; }
+
+@keyframes tile-busy-sweep {
+    0%   { background-position: -50% 0; }
+    100% { background-position: 150% 0; }
+}
