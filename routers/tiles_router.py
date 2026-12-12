@@ -87,6 +87,7 @@ class NewMailAccount(BaseModel):
     # Graph
     client_id: str = ""
     tenant: str = "consumers"
+    scopes: str = "full"
     accent: str = ""
 
 
@@ -131,16 +132,25 @@ async def add_mail_account(req: NewMailAccount):
             "ai_mode": "off",
         }
     elif req.provider == "graph":
-        if not req.client_id.strip():
+        client_id = req.client_id.strip()
+        if not client_id:
             raise HTTPException(status_code=400,
                                 detail="An Azure application (client) ID is required")
+        if not re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
+                            r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", client_id):
+            raise HTTPException(
+                status_code=400,
+                detail="That doesn't look like a client ID. It's a GUID from your "
+                       "Azure app registration (like 11111111-2222-3333-4444-"
+                       "555555555555), not a domain name. The domain goes in Tenant.")
         account = {
             "id": account_id,
             "label": req.label.strip() or req.address,
             "address": req.address.strip(),
             "provider": "graph",
             "tenant": req.tenant.strip() or "consumers",
-            "client_id": req.client_id.strip(),
+            "client_id": client_id,
+            "scopes": req.scopes if req.scopes in {"full", "read_only"} else "full",
             "ai_mode": "off",
         }
     else:

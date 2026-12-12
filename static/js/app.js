@@ -221,6 +221,7 @@ function openAccountForm() {
     modal.querySelectorAll('input').forEach((i) => { i.value = ''; });
     modal.querySelector('[name=provider]').value = 'imap';
     modal.querySelector('[name=tenant]').value = 'consumers';
+    modal.querySelector('[name=scopes]').value = 'full';
     modal.querySelector('[name=trash_folder]').value = 'Trash';
     syncAccountFields();
     modal.classList.remove('hidden');
@@ -250,6 +251,7 @@ async function submitAccountForm() {
         trash_folder: val('trash_folder') || 'Trash',
         client_id: val('client_id'),
         tenant: val('tenant') || 'consumers',
+        scopes: val('scopes') || 'full',
         accent: val('accent'),
     };
 

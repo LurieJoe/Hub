@@ -28,7 +28,18 @@ from providers.base import MailProvider, Message
 logger = logging.getLogger("hub")
 
 GRAPH = "https://graph.microsoft.com/v1.0"
-SCOPES = ["Mail.ReadWrite", "Mail.Send", "User.Read"]
+
+# Mail.ReadWrite is a high-impact permission and is blocked from end-user
+# consent under Microsoft's recommended user-consent policy, so on a work tenant
+# you don't administer it usually needs an admin to approve it. Mail.Read is far
+# more likely to go through on user consent alone, so an account can ask for the
+# read-only set instead and still get a working tile — just without send,
+# mark-read, move, or delete.
+SCOPE_SETS = {
+    "full": ["Mail.ReadWrite", "Mail.Send", "User.Read"],
+    "read_only": ["Mail.Read", "User.Read"],
+}
+SCOPES = SCOPE_SETS["full"]
 
 
 class GraphProvider(MailProvider):
@@ -46,6 +57,15 @@ class GraphProvider(MailProvider):
         self._cache_file = STATE_DIR / f"token-{self.account_id}.json"
         self._app: msal.PublicClientApplication | None = None
         self._pending_flow: dict | None = None
+
+        self.scope_set = account.get("scopes", "full")
+        if self.scope_set not in SCOPE_SETS:
+            self.scope_set = "full"
+        self.scopes = SCOPE_SETS[self.scope_set]
+        if self.scope_set == "read_only":
+            # Advertise only what the token can actually do, so the tile doesn't
+            # offer buttons that will 403.
+            self.capabilities = {"read", "folders"}
 
     # --- auth ---
 
@@ -81,7 +101,7 @@ class GraphProvider(MailProvider):
         app = self._msal_app()
         accounts = app.get_accounts()
         if accounts:
-            result = app.acquire_token_silent(SCOPES, account=accounts[0])
+            result = app.acquire_token_silent(self.scopes, account=accounts[0])
             self._persist_cache()
             if result and "access_token" in result:
                 return result["access_token"]
@@ -90,7 +110,7 @@ class GraphProvider(MailProvider):
     def begin_device_flow(self) -> dict:
         """Start interactive sign-in. Returns the code and URL to show the user."""
         app = self._msal_app()
-        flow = app.initiate_device_flow(scopes=SCOPES)
+        flow = app.initiate_device_flow(scopes=self.scopes)
         if "user_code" not in flow:
             raise RuntimeError(
                 f"Could not start sign-in: {flow.get('error_description', flow)}"
@@ -113,10 +133,16 @@ class GraphProvider(MailProvider):
         if "access_token" in result:
             return True, "signed in"
         detail = result.get("error_description") or result.get("error") or "unknown error"
-        if "consent" in detail.lower() or "AADSTS65001" in detail:
-            detail += (" — this tenant requires an administrator to approve the app. "
-                       "Mail scopes aren't admin-restricted by default, so this is a "
-                       "tenant consent policy, not a Graph limitation.")
+        lowered = detail.lower()
+        if "consent" in lowered or "AADSTS65001" in detail or "admin" in lowered:
+            if self.scope_set == "full":
+                detail += (" — Mail.ReadWrite is high-impact and is blocked from "
+                           "end-user consent under Microsoft's recommended policy. "
+                           "Try this account again with read-only scopes, or ask the "
+                           "tenant's admin to grant consent for the app.")
+            else:
+                detail += (" — even read-only consent is blocked in this tenant. "
+                           "Only an administrator can approve the app.")
         return False, detail
 
     def _headers(self) -> dict:

@@ -187,13 +187,29 @@
 
         <div class="field hidden" data-when="graph">
           <label for="acc-client">Azure application (client) ID</label>
-          <input id="acc-client" name="client_id" type="text" autocomplete="off">
+          <input id="acc-client" name="client_id" type="text" autocomplete="off"
+                 placeholder="11111111-2222-3333-4444-555555555555">
+          <p class="hint">A GUID from your Azure app registration — not a domain.
+            Azure Portal → App registrations → New registration, then copy
+            <em>Application (client) ID</em>.</p>
         </div>
         <div class="field hidden" data-when="graph">
           <label for="acc-tenant">Tenant</label>
           <input id="acc-tenant" name="tenant" type="text" value="consumers">
-          <p class="hint"><code>consumers</code> for outlook.com or live.com;
-            the tenant ID for a work account. You'll sign in from the tile.</p>
+          <p class="hint"><code>consumers</code> for outlook.com or live.com.
+            For a work account use the company domain (<code>elev8c.com</code>)
+            or the tenant GUID. You'll sign in from the tile.</p>
+        </div>
+        <div class="field hidden" data-when="graph">
+          <label for="acc-scopes">Permissions to request</label>
+          <select id="acc-scopes" name="scopes">
+            <option value="full">Full — read, send, move, delete</option>
+            <option value="read_only">Read-only — more likely to pass on a work tenant</option>
+          </select>
+          <p class="hint">Full needs <code>Mail.ReadWrite</code>, which is
+            high-impact and usually needs an admin to approve on a work tenant.
+            Read-only asks for <code>Mail.Read</code> and gives you a working
+            inbox tile without send, move, or delete.</p>
         </div>
 
         <div class="field">

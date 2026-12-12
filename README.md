@@ -17,6 +17,12 @@ cd "~/Developer/My Apps/hub"
 ./run.sh        # starts on http://127.0.0.1:5055
 ```
 
+After pulling changes, use `./restart.sh` instead — it stops the old process,
+starts the new one, and lists which API routes are live. This matters more than
+it sounds: static files reload from disk on a browser refresh, so new buttons
+appear right away, but new API routes only exist after Python restarts. A new
+button returning **"Not Found"** always means the server is still the old one.
+
 `setup.sh` is safe to re-run; it never overwrites an existing `accounts.json` or `.env`.
 
 ---
@@ -155,14 +161,27 @@ field — but you no longer have to.
    *Accounts in this organizational directory* for a work mailbox.
 3. **Authentication** → Add a platform → **Mobile and desktop** → enable
    *Allow public client flows*. No secret, no redirect URI.
-4. **API permissions** → Microsoft Graph → Delegated → `Mail.ReadWrite`,
-   `Mail.Send`, `User.Read`.
-5. Paste the Application (client) ID into the Add-a-mailbox dialog, and set
-   **Tenant** to `consumers` for a personal account or the tenant ID for work.
-6. Open the new tile and sign in — Hub shows a code and a URL.
+4. **API permissions** → Microsoft Graph → Delegated → add either
+   `Mail.ReadWrite` + `Mail.Send` + `User.Read` (full), or `Mail.Read` +
+   `User.Read` (read-only).
+5. Copy the **Application (client) ID** — a GUID — into the Add-a-mailbox
+   dialog. The company domain goes in **Tenant**, not here.
+6. **Tenant**: `consumers` for a personal account; the company domain
+   (`contoso.com`) or tenant GUID for work.
+7. Open the new tile and sign in — Hub shows a code and a URL.
 
-If sign-in says *"Need admin approval"*, that tenant has disabled user
-consent. That's a policy decision by their IT, not something to code around.
+**On work tenants.** `Mail.ReadWrite` is a high-impact permission and is blocked
+from end-user consent under Microsoft's recommended user-consent policy, so on a
+tenant you don't administer it usually needs an admin to approve the app.
+Registering the app itself is normally fine — by default every user in a tenant
+can register applications — it's the consent step that stops you.
+
+So pick **Read-only** in the dialog for a work mailbox. It asks for `Mail.Read`,
+which is far more likely to pass on user consent alone, and the tile advertises
+only what the token can actually do: you get the inbox and folder browsing, but
+no send, move, mark-read, or delete, and no AI drafting. If even that is refused,
+only the tenant's admin can grant it — that's a policy decision, not something to
+code around.
 
 ---
 
@@ -173,7 +192,7 @@ hub/
 ├── main.py                 FastAPI app, SSE, macOS port cleanup
 ├── config.py               .env + accounts.json
 ├── credentials.py          Keychain lookup
-├── setup.sh / run.sh
+├── setup.sh / run.sh / restart.sh
 ├── accounts.example.json
 ├── providers/
 │   ├── base.py             provider interface
