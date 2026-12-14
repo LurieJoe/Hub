@@ -27,6 +27,12 @@ ERROR_TTL = 60
 _cache: tuple[float, dict] | None = None
 _cache_error: tuple[float, str] | None = None
 
+# GitHub reports a PAT's expiry on every authenticated response. A token that
+# lapses silently turns into a confusing 401 days later, so the tile warns
+# while there's still time to issue a new one.
+_token_expiry: str | None = None
+WARN_WITHIN_DAYS = 14
+
 
 class GitHubError(Exception):
     pass
@@ -55,7 +61,13 @@ def _ago(iso: str | None) -> float | None:
 
 
 async def _get(client: httpx.AsyncClient, path: str, token: str, **params):
+    global _token_expiry
     resp = await client.get(f"{API}{path}", headers=_headers(token), params=params)
+    # Present for fine-grained and expiring classic tokens; absent for tokens
+    # that never expire, which is a valid answer rather than a missing one.
+    expiry = resp.headers.get("github-authentication-token-expiration")
+    if expiry:
+        _token_expiry = expiry.strip()
     if resp.status_code == 401:
         raise GitHubError("Token rejected — it may have expired or been revoked.")
     if resp.status_code == 403:
@@ -136,10 +148,40 @@ async def fetch_activity(limit: int = 12) -> dict:
             "fork": repo.get("fork", False),
         })
 
-    result = {"repos": rows, "fetched_at": time.time()}
+    expires_in = _expiry_days()
+    result = {
+        "repos": rows,
+        "fetched_at": time.time(),
+        "token_expires": _token_expiry,
+        "token_expires_days": expires_in,
+        # Only surface it when it's close enough to act on; a token good for
+        # ten months is not news.
+        "token_warning": (expires_in is not None
+                          and expires_in <= WARN_WITHIN_DAYS),
+    }
     _cache = (time.time(), result)
     _cache_error = None
     return result
+
+
+def _expiry_days() -> float | None:
+    """Days until the token expires, or None if it doesn't or we can't tell."""
+    if not _token_expiry:
+        return None
+    raw = _token_expiry
+    # GitHub sends e.g. "2026-12-28 15:04:05 UTC"; it has also used ISO-8601.
+    for transform in (
+        lambda v: v.replace(" UTC", "+00:00").replace(" ", "T", 1),
+        lambda v: v.replace("Z", "+00:00"),
+    ):
+        try:
+            when = datetime.fromisoformat(transform(raw))
+        except ValueError:
+            continue
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        return (when - datetime.now(timezone.utc)).total_seconds() / 86400
+    return None
 
 
 def clear_cache() -> None:

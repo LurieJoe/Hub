@@ -42,7 +42,15 @@ export default {
             body.innerHTML = placeholder('No repos visible to this token.');
             return;
         }
-        body.innerHTML = data.repos.map((r) => `
+        // Only shown when the token is close to lapsing — see the provider.
+        const warn = data.token_warning
+            ? `<div class="gh-expiry">⚠ This token expires in ${
+                Math.max(0, Math.round(data.token_expires_days))} day${
+                Math.round(data.token_expires_days) === 1 ? '' : 's'
+              } — issue a new one and paste it with ⚙</div>`
+            : '';
+
+        body.innerHTML = warn + data.repos.map((r) => `
       <div class="mail-item ghrow" data-url="${esc(r.url)}"
            title="Open on GitHub">
         <div class="mail-row">

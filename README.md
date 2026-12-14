@@ -292,6 +292,22 @@ Rows share the Deadlines layout — **Source | Date — Note** — and open the 
 way for the full note.
 
 
+
+---
+
+## Renaming tiles
+
+Double-click a tile's name to rename it, the same gesture as the view tabs.
+Enter or clicking away commits, Escape cancels, and clearing the field puts
+back the name it started with.
+
+Names are display only — nothing keys off them, so renaming a mail tile doesn't
+touch the account behind it. They're stored per tile rather than per view: a
+tile shown on three views is still one tile, and having it answer to three
+different names would be worse than useless.
+
+The name sits inside the header, which is also the drag handle, so dragging is
+paused for that tile while you type and resumes when you finish.
 ---
 
 ## Ports
@@ -423,6 +439,15 @@ Click one to open it on GitHub.
 is the right choice: give it the repos you want visible and read-only
 permissions for Metadata, Contents, Issues, and Pull requests. A classic token
 with `repo` also works but grants write access Hub never uses.
+
+**Expiry.** Set it deliberately. Fine-grained tokens cap at 366 days and the
+picker defaults to 30, so accepting the default means re-issuing monthly.
+Classic tokens have no expiration requirement.
+
+Hub reads the expiry GitHub reports on every response and shows a warning in
+the tile once the token is within 14 days of lapsing, so it doesn't just stop
+working one morning. A token with no expiry reports nothing, and no warning
+appears — which is the correct answer, not a missing one.
 
 GitHub's repo payload counts issues and PRs together, so the PR count comes
 from a single search across all the listed repos and gets subtracted out to

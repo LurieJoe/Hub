@@ -304,6 +304,12 @@ export function attach(el) {
     }
 }
 
+/** Pause dragging for one tile — used while its title is being edited, since
+ *  the title sits inside the drag handle. */
+export function setMovable(el, on) {
+    if (grid && el.gridstackNode) grid.movable(el, on);
+}
+
 export function detach(el) {
     if (grid && el.gridstackNode) {
         grid.removeWidget(el, false);

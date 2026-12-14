@@ -947,6 +947,74 @@ async function saveGithub() {
     }
 }
 
+/* --- renaming a tile --- */
+
+/* Double-click a tile's name to rename it, the same gesture as the view tabs.
+ * The listener is delegated from the grid because tiles re-render. */
+function wireTileRename() {
+    const grid = document.querySelector('.grid-stack');
+    if (!grid) return;
+
+    grid.addEventListener('dblclick', (ev) => {
+        const name = ev.target.closest('.tile-name');
+        if (!name || name.isContentEditable) return;
+        const item = name.closest('.grid-stack-item');
+        if (!item) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        beginRename(item, name);
+    });
+}
+
+function beginRename(item, name) {
+    const id = item.dataset.tileId;
+    const original = name.textContent.trim();
+
+    name.contentEditable = 'true';
+    name.spellcheck = false;
+    name.classList.add('tile-name-editing');
+    // The name lives inside the drag handle, so typing would otherwise start
+    // a drag. Dragging resumes when the edit finishes.
+    layout.setMovable(item, false);
+
+    const sel = window.getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(name);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    name.focus();
+
+    let done = false;
+    const finish = (commit) => {
+        if (done) return;
+        done = true;
+        name.contentEditable = 'false';
+        name.classList.remove('tile-name-editing');
+        layout.setMovable(item, true);
+        name.removeEventListener('keydown', onKey);
+        name.removeEventListener('blur', onBlur);
+
+        if (!commit) {
+            name.textContent = original;
+            return;
+        }
+        const typed = name.textContent.replace(/\s+/g, ' ').trim();
+        registry.setCustomName(id, typed);
+        // Empty means revert, so show whatever the tile is called now.
+        const shown = registry.customName(id) || registry.defaultName(id);
+        name.textContent = shown;
+        toast(typed ? `Renamed to "${shown}".` : `Reset to "${shown}".`);
+    };
+
+    const onKey = (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+        else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+    };
+    const onBlur = () => finish(true);
+    name.addEventListener('keydown', onKey);
+    name.addEventListener('blur', onBlur);
+}
+
 /* --- live updates --- */
 
 function startSse() {
@@ -1172,6 +1240,7 @@ function wireChrome() {
     document.addEventListener('hub:add-due', (ev) => openDueForm(ev.detail));
     document.addEventListener('hub:connect-shopify', () => openShopifyForm());
     document.addEventListener('hub:connect-github', () => openGithubForm());
+    wireTileRename();
     document.addEventListener('hub:add-calendar', () => openCalendarSources());
     document.addEventListener('hub:hidden-files',
         (ev) => openHiddenFiles(ev.detail.tileId));

@@ -69,6 +69,42 @@ function controlsHtml(tile, mod) {
     <button class="tile-btn" data-act="close" title="Remove tile">✕</button>`;
 }
 
+/* Custom tile names.
+ *
+ * Display only — nothing keys off the label, so renaming a mail tile doesn't
+ * touch the account behind it. Kept per tile instance and global rather than
+ * per view: one tile shown on three views is still the same tile, and having
+ * it answer to three different names would be worse than useless.
+ */
+const TITLES_KEY = 'hub-titles-v2';
+
+function readTitles() {
+    try {
+        return JSON.parse(localStorage.getItem(TITLES_KEY) || '{}');
+    } catch { return {}; }
+}
+
+export function customName(id) {
+    const name = readTitles()[id];
+    return typeof name === 'string' && name.trim() ? name : null;
+}
+
+export function setCustomName(id, name) {
+    const titles = readTitles();
+    // An empty name means "give me the original back", not "call it nothing".
+    if (name && name.trim()) titles[id] = name.trim();
+    else delete titles[id];
+    try {
+        localStorage.setItem(TITLES_KEY, JSON.stringify(titles));
+    } catch { /* private window — the rename just won't persist */ }
+}
+
+/** The name a tile was born with, whatever it's called now. */
+export function defaultName(id) {
+    const entry = mounted.get(id);
+    return entry ? entry.tile.label : id;
+}
+
 function shell(tile, mod) {
     const accent = tile.config.accent
         ? ` style="border-top:2px solid ${esc(tile.config.accent)}"` : '';
@@ -76,7 +112,10 @@ function shell(tile, mod) {
     <div class="grid-stack-item-content tile"${accent}>
       <div class="tile-header drag-handle">
         <span class="tile-title">
-          ${esc(mod.icon || '▣')} ${esc(tile.label)}
+          ${esc(mod.icon || '▣')}
+          <span class="tile-name" data-name
+                title="Double-click to rename">${
+            esc(customName(tile.instance_id) || tile.label)}</span>
           <span class="tile-badge"></span>
         </span>
         <span class="tile-controls" data-controls>${controlsHtml(tile, mod)}</span>
