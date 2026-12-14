@@ -36,6 +36,11 @@ DEFAULT_API_VERSION = "2026-07"
 # came in lately never hits that edge, but it's why nothing older appears.
 ORDER_WINDOW_NOTE = "Shows the last 60 days (read_orders scope)."
 
+# Customer names are protected customer data. Without the Name field granted,
+# Shopify omits it and the tile shows "Guest" — the orders themselves, totals
+# and statuses all still come through.
+PROTECTED_NAME_NOTE = "Customer names need the Name field under protected customer data."
+
 _cache: dict[str, tuple[float, dict]] = {}
 CACHE_TTL = 120
 ERROR_TTL = 30
@@ -43,6 +48,10 @@ ERROR_TTL = 30
 # shop -> (access_token, unix expiry). Deliberately memory-only: a token is a
 # credential, and one that dies in 24h isn't worth writing to disk.
 _tokens: dict[str, tuple[str, float]] = {}
+
+# shop -> the scope string Shopify returned with the token. A scope error
+# is far easier to act on when you can see what you were actually granted.
+_token_scopes: dict[str, str] = {}
 
 # Refresh this far before the stated expiry, so a request never goes out
 # holding a token that lapses mid-flight.
@@ -77,6 +86,21 @@ def _customer_name(order: dict) -> str:
     return addr.get("name") or order.get("email") or "Guest"
 
 
+def _fulfilled_at(order: dict) -> str | None:
+    """When the order was actually shipped, not when it was placed.
+
+    An order placed three weeks ago and shipped yesterday is recent activity;
+    judging age by created_at would bury it. Falls back to updated_at, then
+    created_at, for orders Shopify reports as fulfilled without itemised
+    fulfillment records.
+    """
+    stamps = [f.get("created_at") for f in (order.get("fulfillments") or [])
+              if f.get("created_at")]
+    if stamps:
+        return max(stamps)
+    return order.get("updated_at") or order.get("created_at")
+
+
 def _normalize(order: dict, domain: str) -> dict:
     currency = order.get("currency") or "USD"
     items = order.get("line_items") or []
@@ -90,6 +114,7 @@ def _normalize(order: dict, domain: str) -> dict:
         "customer": _customer_name(order),
         "total": _money(order.get("total_price"), currency),
         "created_at": order.get("created_at"),
+        "fulfilled_at": _fulfilled_at(order) if fulfillment == "fulfilled" else None,
         "financial_status": financial,
         "fulfillment_status": fulfillment,
         "needs_action": fulfillment == "unfulfilled" and financial == "paid",
@@ -127,11 +152,44 @@ async def _client_credentials_token(domain: str, account: dict) -> str:
         raise ShopifyError(f"Couldn't reach {domain} for a token: {e}") from e
 
     if resp.status_code in (400, 401):
+        # Shopify names the cause in the body, and the causes need different
+        # fixes — a wrong secret and an uninstalled app both land here, and
+        # "check your credentials" sends you to the wrong place for the latter.
+        # `error` is the machine-readable code; `error_description` is prose
+        # that may repeat it with punctuation, so key off `error` alone.
+        code, detail = "", ""
+        try:
+            body = resp.json()
+            code = (body.get("error") or "").strip()
+            detail = (body.get("error_description") or code).strip()
+        except ValueError:
+            detail = (resp.text or "").strip()[:200]
+
+        hint = {
+            "invalid_client": (
+                "Shopify doesn't recognize this app for this store — most often "
+                "it means the app hasn't been installed on the store yet. In the "
+                "Dev Dashboard, open the app's Home panel, find Install app, "
+                "pick the store, and install it."),
+            "invalid_request": (
+                "Shopify rejected the request itself. If the app has 'Use legacy "
+                "install flow' switched on, turn it off and release a new "
+                "version — client credentials doesn't work with it."),
+            "unauthorized_client": (
+                "This app isn't allowed the client credentials grant. It and the "
+                "store have to be in the same Shopify organization."),
+        }.get(code, "")
+
         raise ShopifyError(
-            "Shopify rejected the Client ID or Secret. Check them on the app's "
-            "Settings page, and that the app is installed on this store.")
+            (hint or "Shopify rejected the Client ID or Secret. Check them on "
+                     "the app's Settings page, and that the app is installed "
+                     "on this store.")
+            + (f"  (Shopify said: {detail})" if detail else ""))
     if resp.status_code >= 400:
-        raise ShopifyError(f"Token request returned {resp.status_code}.")
+        body = (resp.text or "").strip()[:200]
+        raise ShopifyError(
+            f"Token request returned {resp.status_code}."
+            + (f"  (Shopify said: {body})" if body else ""))
 
     try:
         payload = resp.json()
@@ -145,6 +203,7 @@ async def _client_credentials_token(domain: str, account: dict) -> str:
     # Shopify documents 24 hours; trust what it actually says when it says it.
     lifetime = float(payload.get("expires_in") or 86400)
     _tokens[domain] = (token, time.time() + lifetime)
+    _token_scopes[domain] = (payload.get("scope") or "").strip()
     logger.info("Shopify: new access token for %s, good for %.0fh",
                 domain, lifetime / 3600)
     return token
@@ -200,9 +259,49 @@ async def fetch_orders(account: dict, limit: int = 25) -> dict:
                 "Token was rejected — fetching a fresh one on the next refresh.")
         raise ShopifyError("Token rejected — it may have been rotated.")
     if resp.status_code == 403:
+        # Two different gates return 403 here, and they need opposite fixes.
+        # The scopes on the token say which one you've hit: if read_orders is
+        # present and Shopify still refuses, the refusal is the separate
+        # protected-customer-data check, not the scope.
+        detail = ""
+        try:
+            body = resp.json()
+            errors = body.get("errors")
+            detail = (errors if isinstance(errors, str)
+                      else str(errors) if errors else "").strip()
+        except ValueError:
+            detail = (resp.text or "").strip()[:300]
+
+        granted = _token_scopes.get(domain, "")
+        # write_orders subsumes read_orders, and Shopify reports only the wider
+        # one, so a token with write_orders can read orders despite no
+        # read_orders in the list.
+        has_scope = "read_orders" in granted or "write_orders" in granted
+        protected = "protected customer" in detail.lower()
+
+        if has_scope or protected:
+            raise ShopifyError(
+                "The scope is fine — this is Shopify's separate protected "
+                "customer data check. Orders contain personal data, so reading "
+                "them needs that access as well. In the Dev Dashboard: open the "
+                "app, Settings, Access requests, Protected customer data access, "
+                "Manage. Tick the data you need (Name is the one this tile "
+                "shows), then Request access — custom apps are granted right "
+                "away, with no review."
+                + (f"  (Shopify said: {detail})" if detail else ""))
+
+        # Genuinely missing the scope — drop the token so that approving a new
+        # version takes effect on the next refresh instead of in 24 hours.
+        _tokens.pop(domain, None)
+        _token_scopes.pop(domain, None)
         raise ShopifyError(
-            "Token lacks the read_orders scope. Add it to the app, then "
-            "reinstall the app so a new token is issued with it.")
+            "This token doesn't carry read_orders"
+            + (f" — it has: {granted}" if granted else "")
+            + ". In the Dev Dashboard, release a new version with read_orders "
+              "in Scopes, then approve the 'New access requested' banner on the "
+              "app's page in your Shopify admin. Hub has dropped the old token "
+              "and will fetch a fresh one on the next refresh."
+            + (f"  (Shopify said: {detail})" if detail else ""))
     if resp.status_code == 404:
         raise ShopifyError(f"No store at {domain}, or that API version is gone.")
     if resp.status_code == 429:
@@ -246,5 +345,7 @@ def forget_token(domain: str | None = None) -> None:
     """Drop the cached access token — on rejection, or when credentials change."""
     if domain:
         _tokens.pop(domain, None)
+        _token_scopes.pop(domain, None)
     else:
         _tokens.clear()
+        _token_scopes.clear()

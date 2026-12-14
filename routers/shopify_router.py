@@ -56,7 +56,10 @@ async def orders(shop: str | None = None, refresh: bool = False):
 
     try:
         return {**await shopify_provider.fetch_orders(account),
-                "configured": True, "label": account.get("label")}
+                "configured": True, "label": account.get("label"),
+                # Adjustable per store in accounts.json without touching code.
+                "hide_fulfilled_after_days":
+                    account.get("hide_fulfilled_after_days", 7)}
     except shopify_provider.ShopifyError as e:
         raise HTTPException(502, str(e))
 

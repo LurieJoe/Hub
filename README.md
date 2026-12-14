@@ -324,6 +324,27 @@ kill at whatever process inherited the number since.
 Recent orders from a connected store, newest first, with a count of what's paid
 and still waiting to ship. Click an order to open it in the Shopify admin.
 
+### What the tile shows
+
+Orders still waiting to ship stay listed whatever their age — that's the
+actionable part. Fulfilled orders drop off after 7 days, since a shipped order
+stops being news.
+
+Age is measured from when the order was **fulfilled**, not when it was placed.
+An order from six weeks ago that shipped yesterday is recent activity and stays;
+judging by order date would bury it.
+
+Nothing disappears silently: a line at the top says how many are hidden, with a
+**show** link that brings them back. The choice sticks per tile across reloads.
+
+To change the 7 days, add `hide_fulfilled_after_days` to the store's entry in
+`accounts.json`:
+
+```json
+{ "id": "your-store", "shop": "your-store.myshopify.com",
+  "hide_fulfilled_after_days": 14 }
+```
+
 ### Which credentials you'll have
 
 Shopify changed this on January 1, 2026, and which path you're on depends
@@ -355,6 +376,26 @@ hard to find.
    **Client Secret**.
 
 You need the Organization administrator or App developer role to create apps.
+
+### Protected customer data — the step that isn't scopes
+
+Orders contain personal data, so Shopify gates them behind a second check that
+is entirely separate from access scopes. An app with `read_orders` still gets a
+403 on orders until this is granted, and the error talks about scopes, which
+sends you to the wrong place.
+
+In the Dev Dashboard: open the app → **Settings** → **Access requests** →
+**Protected customer data access** → **Manage**. Tick the data you need, then
+**Request access**. Custom apps are granted right away, with no review.
+
+There are two levels. Level 1 is customer data excluding name, address, phone,
+and email. Level 2 includes them, and each of those four fields is requested
+individually. This tile shows the customer's name, so **Name** is the one it
+needs — address, phone, and email aren't used, so there's no reason to ask for
+them.
+
+Without Name granted, orders still come through with totals and statuses; the
+customer column just reads "Guest".
 
 ### About the 24-hour expiry
 

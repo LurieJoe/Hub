@@ -17,6 +17,20 @@ export default {
         await this.refresh(tile, body);
     },
 
+    /* Settled orders stop being news. Anything still waiting to ship stays
+     * whatever its age — that's the part of this tile that's actionable. */
+    _showAll(tile) {
+        try {
+            return localStorage.getItem(`hub-shop-all:${tile.instance_id}`) === '1';
+        } catch { return false; }
+    },
+
+    _setShowAll(tile, on) {
+        try {
+            localStorage.setItem(`hub-shop-all:${tile.instance_id}`, on ? '1' : '0');
+        } catch { /* private window — the toggle just won't persist */ }
+    },
+
     async refresh(tile, body, opts = {}) {
         let data;
         try {
@@ -35,11 +49,39 @@ export default {
             return;
         }
 
+        const days = data.hide_fulfilled_after_days ?? 7;
+        const cutoff = Date.now() - days * 86400000;
+        const showAll = this._showAll(tile);
+
+        const stale = (o) => {
+            if (o.fulfillment_status !== 'fulfilled') return false;
+            const when = Date.parse(o.fulfilled_at || o.created_at);
+            return Number.isFinite(when) && when < cutoff;
+        };
+        const hidden = data.orders.filter(stale).length;
+        const rows = showAll ? data.orders : data.orders.filter((o) => !stale(o));
+
         const head = data.unfulfilled
             ? `<div class="shop-summary">${data.unfulfilled} paid and waiting to ship</div>`
             : '<div class="shop-summary shop-clear">Nothing waiting to ship</div>';
 
-        body.innerHTML = head + data.orders.map((o) => `
+        // Never drop rows silently — say how many and offer them back.
+        const note = hidden
+            ? `<div class="shop-hidden">
+                 ${showAll
+                    ? `showing ${hidden} shipped over ${days} days ago`
+                    : `${hidden} shipped over ${days} days ago hidden`}
+                 <button data-act="toggle-old">${showAll ? 'hide' : 'show'}</button>
+               </div>`
+            : '';
+
+        if (!rows.length) {
+            body.innerHTML = head + note
+                + `<div class="tile-placeholder">Nothing from the last ${days} days.</div>`;
+            return;
+        }
+
+        body.innerHTML = head + note + rows.map((o) => `
       <div class="mail-item shoprow${o.needs_action ? ' shoprow-action' : ''}"
            data-url="${esc(o.admin_url)}" title="Open in Shopify admin">
         <div class="mail-row">
@@ -64,6 +106,12 @@ export default {
         if (act === 'connect') {
             return document.dispatchEvent(new CustomEvent('hub:connect-shopify',
                 { detail: { tileId: tile.instance_id } }));
+        }
+        if (act === 'toggle-old') {
+            this._setShowAll(tile, !this._showAll(tile));
+            // Re-render from the cached response rather than re-fetching —
+            // this is a view change, not new data.
+            return this.refresh(tile, body);
         }
         const row = target?.closest?.('[data-url]');
         if (row && !act) window.open(row.dataset.url, '_blank', 'noopener');
