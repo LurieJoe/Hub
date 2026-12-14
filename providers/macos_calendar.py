@@ -154,12 +154,28 @@ def events(days: int = 3, exclude: list[str] | None = None) -> list[dict]:
                 continue
             local_start = start.astimezone()
             all_day = bool(ev.isAllDay())
+            # The invite body is where meeting links live, so it has to come
+            # through for the reader to be able to offer a Join button.
+            try:
+                url = ev.URL()
+                url = str(url.absoluteString()) if url is not None else ""
+            except Exception:
+                url = ""
+            try:
+                organizer = ev.organizer()
+                organizer = str(organizer.name()) if organizer is not None else ""
+            except Exception:
+                organizer = ""
+
             out.append({
                 "title": str(ev.title() or "(no title)"),
                 "start": local_start.isoformat(),
                 "end": finish.astimezone().isoformat() if finish else None,
                 "all_day": all_day,
                 "location": str(ev.location() or ""),
+                "notes": str(ev.notes() or ""),
+                "url": url,
+                "organizer": organizer,
                 "calendar": str(ev.calendar().title()) if ev.calendar() else "",
                 "color": _colour(ev.calendar()) if ev.calendar() else "",
                 "day": local_start.date().isoformat(),

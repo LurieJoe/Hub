@@ -78,6 +78,26 @@ inside it.
 
 ---
 
+## Reading mail
+
+The tile lists recent mail, read and unread alike — unread in bold with a dot,
+and the badge counting unread from the server rather than from the page shown.
+(It used to fetch only unread, which meant a message vanished the moment you
+opened it. That's a notifier, not an inbox.)
+
+Click any message to read it. The reader shows From, To, and When, makes URLs in
+the body clickable, and marks the message read on open, the way a mail client
+does. If the body contains a meeting link — Zoom, Teams, Meet, Webex and the
+rest — a **Join meeting** button appears in the footer alongside Reply, Move,
+and Delete.
+
+**Reply** quotes the original properly: an `On <date>, <sender> wrote:`
+attribution followed by the body prefixed with `> `, with the cursor at the top
+so you type above the quote. To and Subject are prefilled and stay visible, so
+you can correct them before sending.
+
+---
+
 ## Mail folders
 
 The 📁 button in a mail tile's header lists the account's folders; click one to
@@ -128,6 +148,12 @@ off and everything else works.
 Merges every calendar you connect into one list, grouped by day, colour-coded
 per calendar. Shows all-day events, dims anything already finished, and
 highlights what starts within the hour.
+
+Click an event to open it: times, calendar, location, organizer, and the full
+invite body with links made clickable. Where the invite contains a meeting link,
+a **Join meeting** button appears in the footer, and the event shows a "join
+link" hint in the tile so you can see at a glance which meetings you can jump
+straight into.
 
 Two kinds of source:
 

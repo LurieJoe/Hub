@@ -55,3 +55,69 @@ export function errorBox(text) {
 export function spinner(text = 'Loading…') {
     return `<p class="tile-placeholder" style="animation:pulse 1.5s infinite">${esc(text)}</p>`;
 }
+
+
+/* --- links --- */
+
+const URL_RE = /\b((?:https?:\/\/|www\.)[^\s<>"'`]+[^\s<>"'`.,;:!?)\]}])/gi;
+
+// Hosts whose links are "join the meeting now" rather than "read more later".
+const MEETING_HOSTS = [
+    'zoom.us', 'teams.microsoft.com', 'teams.live.com', 'meet.google.com',
+    'webex.com', 'gotomeeting.com', 'bluejeans.com', 'whereby.com',
+    'chime.aws', 'meet.jit.si', 'ringcentral.com',
+];
+
+export function findUrls(text) {
+    if (!text) return [];
+    return [...String(text).matchAll(URL_RE)]
+        .map((m) => (m[1].startsWith('www.') ? `https://${m[1]}` : m[1]));
+}
+
+export function meetingUrl(...texts) {
+    for (const text of texts) {
+        for (const url of findUrls(text)) {
+            let host = '';
+            try { host = new URL(url).hostname.toLowerCase(); } catch (e) { continue; }
+            if (MEETING_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))) {
+                return url;
+            }
+        }
+    }
+    return '';
+}
+
+/** Escape first, then make URLs clickable — never the other way round. */
+export function linkify(text) {
+    return esc(text).replace(URL_RE, (match) => {
+        const href = match.startsWith('www.') ? `https://${match}` : match;
+        return `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(match)}</a>`;
+    });
+}
+
+/** Quote an original message the way a mail client does. */
+export function quoteReply(body, message) {
+    const who = message?.sender || message?.sender_email || 'they';
+    const addr = message?.sender_email && message.sender_email !== message.sender
+        ? ` <${message.sender_email}>` : '';
+    let when = '';
+    if (message?.received) {
+        const d = new Date(message.received);
+        if (!Number.isNaN(d.getTime())) {
+            when = d.toLocaleString(undefined, {
+                weekday: 'short', year: 'numeric', month: 'short',
+                day: 'numeric', hour: 'numeric', minute: '2-digit',
+            });
+        }
+    }
+    const attribution = when
+        ? `On ${when}, ${who}${addr} wrote:`
+        : `${who}${addr} wrote:`;
+    const quoted = String(body || '')
+        .replace(/\r\n/g, '\n')
+        .trimEnd()
+        .split('\n')
+        .map((line) => (line ? `> ${line}` : '>'))
+        .join('\n');
+    return `\n\n${attribution}\n${quoted}\n`;
+}

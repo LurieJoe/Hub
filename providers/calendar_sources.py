@@ -257,6 +257,15 @@ class CalDavSource:
             else:
                 end_dt = None
 
+        organizer = component.get("ORGANIZER")
+        if organizer is not None:
+            organizer = str(organizer)
+            # ORGANIZER is a CAL-ADDRESS, almost always mailto:someone@example.com
+            if organizer.lower().startswith("mailto:"):
+                organizer = organizer[7:]
+        else:
+            organizer = ""
+
         now = datetime.now(timezone.utc)
         return {
             "title": str(component.get("SUMMARY") or "(no title)"),
@@ -264,6 +273,10 @@ class CalDavSource:
             "end": end_dt.isoformat() if end_dt else None,
             "all_day": all_day,
             "location": str(component.get("LOCATION") or ""),
+            # DESCRIPTION carries the invite body, including meeting links.
+            "notes": str(component.get("DESCRIPTION") or ""),
+            "url": str(component.get("URL") or ""),
+            "organizer": organizer,
             "calendar": cal_name,
             "color": color,
             "day": start_dt.date().isoformat(),

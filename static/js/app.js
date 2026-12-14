@@ -1,6 +1,6 @@
 /* Bootstrap: fetch the catalog, place tiles, wire the chrome. */
 
-import { api, esc } from './util.js';
+import { api, esc, linkify, meetingUrl, findUrls, quoteReply } from './util.js';
 import * as layout from './grid.js';
 import * as registry from './registry.js';
 import * as privacy from './privacy.js';
@@ -144,7 +144,7 @@ function openAddTile() {
 
 /* --- compose / reply --- */
 
-function openCompose({ accountId, messageId, quoted, label }) {
+function openCompose({ accountId, messageId, quoted, label, message }) {
     const modal = document.getElementById('compose-modal');
     modal.dataset.accountId = accountId;
     modal.dataset.messageId = messageId || '';
@@ -152,13 +152,27 @@ function openCompose({ accountId, messageId, quoted, label }) {
         messageId ? `Reply — ${label}` : `New email — ${label}`;
     modal.querySelector('[name=to]').value = '';
     modal.querySelector('[name=subject]').value = '';
-    modal.querySelector('[name=body]').value = quoted
-        ? `\n\n---\n${quoted.slice(0, 2000)}`
-        : '';
-    modal.querySelector('[name=to]').parentElement.style.display = messageId ? 'none' : '';
-    modal.querySelector('[name=subject]').parentElement.style.display = messageId ? 'none' : '';
+    // Quote like a mail client: attribution line, "> " prefixes, and the
+    // cursor at the top so you type above the quote.
+    const bodyField = modal.querySelector('[name=body]');
+    bodyField.value = messageId ? quoteReply(quoted, message) : '';
+
+    if (messageId && message) {
+        modal.querySelector('[name=to]').value =
+            message.sender_email || message.sender || '';
+        const subject = message.subject || '';
+        modal.querySelector('[name=subject]').value =
+            /^re:/i.test(subject) ? subject : `Re: ${subject}`;
+    }
+    // Show To and Subject even on a reply — they're prefilled, and being able
+    // to see and correct them is the point of a reply box.
+    modal.querySelector('[name=to]').parentElement.style.display = '';
+    modal.querySelector('[name=subject]').parentElement.style.display = '';
+
     modal.classList.remove('hidden');
-    modal.querySelector('[name=body]').focus();
+    bodyField.focus();
+    bodyField.setSelectionRange(0, 0);
+    bodyField.scrollTop = 0;
 }
 
 async function sendCompose() {
@@ -168,15 +182,15 @@ async function sendCompose() {
     const body = modal.querySelector('[name=body]').value.trim();
     if (!body) return toast('Nothing to send.');
 
-    const payload = messageId
-        ? { to: ['-'], subject: '', body, in_reply_to: messageId }
-        : {
-            to: modal.querySelector('[name=to]').value.split(',')
-                .map((s) => s.trim()).filter(Boolean),
-            subject: modal.querySelector('[name=subject]').value,
-            body,
-        };
-    if (!messageId && !payload.to.length) return toast('Add a recipient.');
+    const to = modal.querySelector('[name=to]').value.split(',')
+        .map((s) => s.trim()).filter(Boolean);
+    const payload = {
+        to,
+        subject: modal.querySelector('[name=subject]').value,
+        body,
+        in_reply_to: messageId || null,
+    };
+    if (!to.length) return toast('Add a recipient.');
 
     try {
         await api(`/api/mail/${encodeURIComponent(accountId)}/send`, {
@@ -287,6 +301,156 @@ async function submitAccountForm() {
         btn.disabled = false;
         btn.textContent = 'Add mailbox';
     }
+}
+
+/* --- reading a message --- */
+
+let readerContext = null;
+
+function openReader(detail) {
+    readerContext = detail;
+    const { message, body, label, messageId } = detail;
+    const modal = document.getElementById('reader-modal');
+
+    modal.querySelector('[data-reader-title]').textContent =
+        message?.subject || '(no subject)';
+
+    const received = message?.received
+        ? new Date(message.received).toLocaleString(undefined, {
+            weekday: 'short', month: 'short', day: 'numeric',
+            hour: 'numeric', minute: '2-digit' })
+        : '';
+    modal.querySelector('[data-reader-meta]').innerHTML = `
+    <div class="reader-line"><span class="reader-key">From</span>
+      <span class="reader-from">${esc(message?.sender || '')}</span>
+      ${message?.sender_email ? `<span>&lt;${esc(message.sender_email)}&gt;</span>` : ''}
+    </div>
+    <div class="reader-line"><span class="reader-key">To</span>
+      <span>${esc(label)}</span></div>
+    ${received ? `<div class="reader-line"><span class="reader-key">When</span>
+      <span>${esc(received)}</span></div>` : ''}`;
+
+    modal.querySelector('[data-reader-body]').innerHTML =
+        body ? linkify(body) : '<em>(no text content)</em>';
+
+    // A Join button goes in the footer with the other actions, not wedged
+    // into the top of the message text.
+    const join = meetingUrl(body, message?.subject);
+    const foot = modal.querySelector('.modal-foot');
+    foot.querySelector('.join-btn')?.remove();
+    if (join) {
+        const a = document.createElement('a');
+        a.className = 'join-btn';
+        a.href = join;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = 'Join meeting';
+        a.style.cssText = 'text-decoration:none;padding:6px 14px;border-radius:6px;'
+            + 'font-size:0.82rem;margin-right:auto';
+        foot.prepend(a);
+    }
+
+    modal.classList.remove('hidden');
+
+    // Opening a message marks it read, the way any mail client does.
+    if (message?.unread) {
+        api(`/api/mail/${encodeURIComponent(detail.accountId)}/messages/`
+            + `${encodeURIComponent(messageId)}/read`
+            + (detail.folder ? `?folder=${encodeURIComponent(detail.folder)}` : ''),
+            { method: 'POST' })
+            .then(() => refreshTile(detail.tileId))
+            .catch(() => { /* reading still worked; leave it unread */ });
+    }
+}
+
+function refreshTile(tileId) {
+    const entry = registry.getMounted(tileId);
+    if (entry) entry.module.refresh(entry.tile, entry.bodyEl);
+}
+
+async function readerAction(what) {
+    if (!readerContext) return;
+    const { accountId, messageId, folder, tileId, message, body, label } = readerContext;
+    const base = `/api/mail/${encodeURIComponent(accountId)}`;
+    const fq = folder ? `?folder=${encodeURIComponent(folder)}` : '';
+    const modal = document.getElementById('reader-modal');
+
+    try {
+        if (what === 'reply') {
+            modal.classList.add('hidden');
+            return openCompose({ accountId, messageId, quoted: body, label, message });
+        }
+        if (what === 'delete') {
+            if (!confirm('Delete this message?')) return;
+            await api(`${base}/messages/${encodeURIComponent(messageId)}${fq}`,
+                      { method: 'DELETE' });
+            modal.classList.add('hidden');
+            refreshTile(tileId);
+            return toast('Deleted.');
+        }
+        if (what === 'move') {
+            const { folders } = await api(`${base}/folders`);
+            modal.classList.add('hidden');
+            return openMove({ accountId, messageId, folders, from: folder,
+                              label, tileId });
+        }
+    } catch (e) {
+        toast(e.message);
+    }
+}
+
+/* --- reading an event --- */
+
+function openEventReader(detail) {
+    const ev = detail.event;
+    const modal = document.getElementById('event-modal');
+    modal.querySelector('[data-event-title]').textContent = ev.title || 'Event';
+
+    const fmt = (iso) => new Date(iso).toLocaleString(undefined, {
+        weekday: 'short', month: 'short', day: 'numeric',
+        hour: 'numeric', minute: '2-digit' });
+    const when = ev.all_day
+        ? `${new Date(ev.start).toLocaleDateString(undefined,
+            { weekday: 'long', month: 'long', day: 'numeric' })} · all day`
+        : `${fmt(ev.start)}${ev.end ? ` – ${new Date(ev.end).toLocaleTimeString(undefined,
+            { hour: 'numeric', minute: '2-digit' })}` : ''}`;
+
+    modal.querySelector('[data-event-meta]').innerHTML = `
+    <div class="reader-line"><span class="reader-key">When</span>
+      <span class="reader-from">${esc(when)}</span></div>
+    <div class="reader-line"><span class="reader-key">Calendar</span>
+      <span><span class="cal-dot" style="background:${esc(ev.color || '#888')}"></span>
+      ${esc(ev.calendar || '')}${ev.source_label ? ` · ${esc(ev.source_label)}` : ''}</span></div>
+    ${ev.location ? `<div class="reader-line"><span class="reader-key">Where</span>
+      <span>${linkify(ev.location)}</span></div>` : ''}
+    ${ev.organizer ? `<div class="reader-line"><span class="reader-key">Organizer</span>
+      <span>${esc(ev.organizer)}</span></div>` : ''}`;
+
+    const notes = ev.notes || '';
+    // The notes are already linkified below, so repeating those URLs in a
+    // "Links" list is pure noise. Only surface ones not visible in the body.
+    const inNotes = new Set(findUrls(notes));
+    const links = [...new Set([...findUrls(ev.location || ''),
+                               ...(ev.url ? [ev.url] : [])])]
+        .filter((u) => !inNotes.has(u));
+    modal.querySelector('[data-event-body]').innerHTML =
+        (notes ? linkify(notes) : '<em>(no description)</em>')
+        + (links.length ? `<div class="event-links">
+             <div class="section-label">Other links</div>
+             ${links.map((u) => `<a href="${esc(u)}" target="_blank"
+                 rel="noopener noreferrer">${esc(u)}</a>`).join('')}
+           </div>` : '');
+
+    // A join button only when something actually looks like a meeting link.
+    const join = meetingUrl(notes, ev.location, ev.url, ev.title);
+    modal.querySelector('[data-event-foot]').innerHTML =
+        (join ? `<a class="join-btn" style="text-decoration:none;padding:6px 14px;
+             border-radius:6px;font-size:0.82rem;margin-right:auto"
+             href="${esc(join)}" target="_blank" rel="noopener noreferrer">
+             Join meeting</a>` : '')
+        + '<button data-act="close-modal">Close</button>';
+
+    modal.classList.remove('hidden');
 }
 
 /* --- move to folder --- */
@@ -697,6 +861,9 @@ function wireChrome() {
     });
 
     document.getElementById('compose-send')?.addEventListener('click', sendCompose);
+    document.getElementById('reader-reply')?.addEventListener('click', () => readerAction('reply'));
+    document.getElementById('reader-delete')?.addEventListener('click', () => readerAction('delete'));
+    document.getElementById('reader-move')?.addEventListener('click', () => readerAction('move'));
     document.getElementById('dl-save')?.addEventListener('click', saveDeadline);
     document.getElementById('cs-save')?.addEventListener('click', saveCalendarSource);
     document.getElementById('calsource-modal')
@@ -726,6 +893,8 @@ function wireChrome() {
     document.addEventListener('hub:hidden-files',
         (ev) => openHiddenFiles(ev.detail.tileId));
     document.addEventListener('hub:compose', (ev) => openCompose(ev.detail));
+    document.addEventListener('hub:read-mail', (ev) => openReader(ev.detail));
+    document.addEventListener('hub:read-event', (ev) => openEventReader(ev.detail));
     document.addEventListener('hub:rerender-header',
         (ev) => registry.rerenderHeader(ev.detail.id));
 }

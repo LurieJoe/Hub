@@ -38,7 +38,10 @@ async def _poll_once(account_id: str) -> None:
         return
 
     try:
-        messages = await asyncio.to_thread(provider.list_messages, 25, True)
+        # Recent mail, read and unread alike. Fetching only UNSEEN meant a
+        # message vanished the moment you opened it, which makes the tile a
+        # notifier rather than an inbox.
+        messages = await asyncio.to_thread(provider.list_messages, 25, False)
     except Exception as e:
         detail = str(e)
         logger.warning("[mail:%s] poll failed: %s", account_id, detail)
@@ -54,20 +57,27 @@ async def _poll_once(account_id: str) -> None:
 
     previous_ids = {m["id"] for m in _snapshots.get(account_id, {}).get("messages", [])}
     payload = [m.to_dict() for m in messages]
+
+    # Ask the server for the unread count rather than counting the page we
+    # fetched — there may be more unread than the 25 we display.
+    try:
+        unread = await asyncio.to_thread(provider.unread_count)
+    except Exception:
+        unread = sum(1 for m in messages if m.unread)
+
     _snapshots[account_id] = {
         "messages": payload,
-        "unread": len(payload),
+        "unread": unread,
         "ok": True,
         "detail": "connected",
     }
-    bus.publish({"type": "mail_update", "account_id": account_id,
-                 "unread": len(payload)})
+    bus.publish({"type": "mail_update", "account_id": account_id, "unread": unread})
 
     # Only brand-new mail is eligible for AI drafting, so a restart doesn't
     # re-draft the whole inbox.
     if previous_ids:
         for msg in messages:
-            if msg.id not in previous_ids:
+            if msg.id not in previous_ids and msg.unread:
                 try:
                     await maybe_draft_reply(account_id, msg)
                 except Exception as e:

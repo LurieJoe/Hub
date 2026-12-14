@@ -118,7 +118,8 @@ export function createTile(tile) {
         if (!act) {
             // A bare click on a clickable row means "open it" — a file path, a
             // mail folder, whatever the tile marked up as selectable.
-            const row = ev.target.closest('[data-path], [data-folder]');
+            const row = ev.target.closest(
+                '[data-path], [data-folder], [data-open], [data-open-event]');
             if (row && mod.action) {
                 el.classList.add('tile-busy');
                 try {

@@ -323,6 +323,39 @@
     </div>
   </div>
 
+  <!-- Read a message -->
+  <div class="modal hidden" id="reader-modal">
+    <div class="modal-card reader-card">
+      <div class="modal-head">
+        <span data-reader-title>Message</span>
+        <button data-act="close-modal">✕</button>
+      </div>
+      <div class="reader-meta" data-reader-meta></div>
+      <div class="modal-body reader-body" data-reader-body></div>
+      <div class="modal-foot">
+        <button id="reader-delete" class="danger">Delete</button>
+        <button id="reader-move">Move</button>
+        <button data-act="close-modal">Close</button>
+        <button class="primary" id="reader-reply">Reply</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Read an event -->
+  <div class="modal hidden" id="event-modal">
+    <div class="modal-card reader-card">
+      <div class="modal-head">
+        <span data-event-title>Event</span>
+        <button data-act="close-modal">✕</button>
+      </div>
+      <div class="reader-meta" data-event-meta></div>
+      <div class="modal-body reader-body" data-event-body></div>
+      <div class="modal-foot" data-event-foot>
+        <button data-act="close-modal">Close</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="hidden"></div>
 
   <script src="/static/vendor/gridstack-all.js"></script>

@@ -1,6 +1,10 @@
 /* Calendar tile — every configured source merged, colour-coded by calendar. */
 
-import { api, esc, spinner, errorBox, placeholder } from '../util.js';
+import { api, esc, spinner, errorBox, placeholder, meetingUrl } from '../util.js';
+
+function hasMeeting(ev) {
+    return Boolean(meetingUrl(ev.notes, ev.location, ev.url, ev.title));
+}
 
 function dayLabel(iso) {
     const d = new Date(`${iso}T00:00:00`);
@@ -84,13 +88,15 @@ export default {
             byDay.get(ev.day).push(ev);
         });
 
+        tile._events = data.events;
         body.innerHTML = warnings + legend + [...byDay.entries()].map(([day, events]) => `
       <div class="section-label">${esc(dayLabel(day))}</div>
       ${events.map((ev) => {
           const soon = startsIn(ev);
           const where = [ev.location, ev.calendar].filter(Boolean).join(' · ');
           return `
-        <div class="mail-item cal-event${ev.past ? ' cal-past' : ''}">
+        <div class="mail-item cal-event mail-clickable${ev.past ? ' cal-past' : ''}"
+             data-open-event="${esc(ev.start)}|${esc(ev.title)}" title="Click to open">
           <div class="mail-row">
             <span class="mail-sender">
               <span class="cal-dot" style="background:${esc(ev.color || '#888')}"></span>
@@ -101,12 +107,25 @@ export default {
           ${where || soon ? `
           <div class="mail-subject">
             ${soon ? `<span class="cal-soon">in ${soon} min</span> ` : ''}${esc(where)}
+            ${hasMeeting(ev) ? '<span class="cal-join-hint">· join link</span>' : ''}
           </div>` : ''}
         </div>`;
       }).join('')}`).join('');
     },
 
-    async action(tile, body, act) {
+    async action(tile, body, act, target) {
+        // Bare click on an event row opens it.
+        const key = target?.closest?.('[data-open-event]')?.dataset?.openEvent;
+        if (key && !act) {
+            const [start, ...rest] = key.split('|');
+            const title = rest.join('|');
+            const ev = (tile._events || []).find(
+                (e) => e.start === start && e.title === title);
+            if (ev) {
+                return document.dispatchEvent(new CustomEvent('hub:read-event',
+                    { detail: { event: ev } }));
+            }
+        }
         if (act === 'refresh') {
             body.innerHTML = spinner('Refreshing…');
             return this.refresh(tile, body, { force: true });

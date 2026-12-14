@@ -11,20 +11,28 @@ const viewing = new Map();
 const folderCache = new Map();
 
 function row(m) {
+    // The whole row opens the message; the buttons stop propagation themselves.
     return `
-    <div class="mail-item" data-msg-id="${esc(m.id)}">
+    <div class="mail-item mail-clickable${m.unread ? ' mail-unread' : ''}"
+         data-msg-id="${esc(m.id)}" data-open="${esc(m.id)}"
+         title="Click to read">
       <div class="mail-row">
-        <span class="mail-sender">${esc(m.sender || m.sender_email)}</span>
+        <span class="mail-sender">${m.unread ? '<span class="unread-dot"></span>' : ''}${esc(m.sender || m.sender_email)}</span>
         <span class="mail-time">${esc(ago(m.received))}</span>
       </div>
       <div class="mail-subject">${esc(m.subject)}${m.has_attachments ? ' 📎' : ''}</div>
       <div class="mail-actions">
-        <button data-act="read"   data-id="${esc(m.id)}" title="Mark read">✓</button>
+        ${m.unread ? `<button data-act="read" data-id="${esc(m.id)}" title="Mark read">✓</button>` : ''}
         <button data-act="reply"  data-id="${esc(m.id)}" title="Reply">↩</button>
         <button data-act="move"   data-id="${esc(m.id)}" title="Move to folder">📁</button>
         <button data-act="delete" data-id="${esc(m.id)}" title="Delete">🗑</button>
       </div>
     </div>`;
+}
+
+/** Everything the reader needs about one message, from the rendered snapshot. */
+function findMessage(tile, id) {
+    return (tile._messages || []).find((m) => m.id === id) || null;
 }
 
 async function folders(accountId) {
@@ -75,6 +83,7 @@ export default {
                     folder ? 'Nothing in this folder.' : 'Inbox zero.');
                 return;
             }
+            tile._messages = data.messages;
             body.innerHTML = crumb + data.messages.map(row).join('');
 
             const badge = document.querySelector(
@@ -176,10 +185,26 @@ export default {
         if (act === 'reply' && msgId) {
             const data = await api(
                 `${base}/messages/${encodeURIComponent(msgId)}/body${fq}`);
+            const msg = findMessage(tile, msgId);
             return document.dispatchEvent(new CustomEvent('hub:compose', {
                 detail: {
                     accountId, messageId: msgId, quoted: data.body || '',
-                    label: tile.label,
+                    label: tile.label, message: msg, folder,
+                },
+            }));
+        }
+
+        // Open the message for reading.
+        const openId = target?.closest?.('[data-open]')?.dataset?.open;
+        if (openId) {
+            const msg = findMessage(tile, openId);
+            const data = await api(
+                `${base}/messages/${encodeURIComponent(openId)}/body${fq}`);
+            return document.dispatchEvent(new CustomEvent('hub:read-mail', {
+                detail: {
+                    accountId, messageId: openId, body: data.body || '',
+                    message: msg, label: tile.label, folder,
+                    tileId: tile.instance_id,
                 },
             }));
         }

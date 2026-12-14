@@ -629,3 +629,73 @@ body {
     background: var(--close-hover-bg);
     color: var(--close-hover-color);
 }
+
+/* ─── Readers (message and event) ──────────────────────── */
+
+.reader-card { width: min(760px, 94vw); max-height: 88vh; }
+
+.reader-meta {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--separator);
+    background: var(--tile-header-bg);
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    line-height: 1.6;
+}
+.reader-meta .reader-from { font-weight: 600; color: var(--text-primary); }
+.reader-meta .reader-line { display: flex; gap: 8px; }
+.reader-meta .reader-key {
+    color: var(--text-faint);
+    min-width: 58px;
+    flex: 0 0 auto;
+}
+
+.reader-body {
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-size: 0.86rem;
+    line-height: 1.6;
+    color: var(--text-primary);
+}
+
+.reader-body a { color: var(--accent); text-decoration: underline; }
+.reader-body a:hover { color: var(--accent-hover); }
+
+/* Unread mail */
+
+.mail-clickable { cursor: pointer; }
+
+.mail-unread .mail-sender { font-weight: 700; }
+.mail-unread .mail-subject { color: var(--text-primary); }
+
+.unread-dot {
+    display: inline-block;
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    margin-right: 6px;
+    flex: 0 0 auto;
+}
+
+/* Meeting links */
+
+.join-btn {
+    background: var(--accent) !important;
+    color: #fff !important;
+    font-weight: 600;
+}
+.join-btn:hover { background: var(--accent-hover) !important; }
+
+.event-links { margin-top: 12px; }
+.event-links a {
+    display: block;
+    font-size: 0.78rem;
+    margin-bottom: 4px;
+    word-break: break-all;
+}
+
+.cal-join-hint {
+    color: var(--accent);
+    font-size: 0.68rem;
+    margin-left: 4px;
+}
