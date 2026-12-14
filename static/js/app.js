@@ -858,16 +858,32 @@ async function saveDue() {
 function openShopifyForm() {
     const modal = document.getElementById('shopify-modal');
     modal.querySelectorAll('input').forEach((i) => { i.value = ''; });
+    modal.querySelector('[name=sh-auth]').value = 'client_credentials';
+    syncShopifyFields();
     modal.classList.remove('hidden');
     setTimeout(() => modal.querySelector('[name=sh-label]')?.focus(), 50);
+}
+
+function syncShopifyFields() {
+    const modal = document.getElementById('shopify-modal');
+    const mode = modal.querySelector('[name=sh-auth]').value;
+    modal.querySelectorAll('[data-sh]').forEach((el) => {
+        el.classList.toggle('hidden', el.dataset.sh !== mode);
+    });
 }
 
 async function saveShopify() {
     const modal = document.getElementById('shopify-modal');
     const val = (n) => modal.querySelector(`[name=${n}]`).value.trim();
     const btn = document.getElementById('sh-save');
+    const mode = val('sh-auth');
     if (!val('sh-shop')) return toast('Enter the store domain.');
-    if (!val('sh-token')) return toast('Paste the access token.');
+    if (mode === 'client_credentials') {
+        if (!val('sh-client-id')) return toast('Enter the Client ID.');
+        if (!val('sh-client-secret')) return toast('Enter the Client Secret.');
+    } else if (!val('sh-token')) {
+        return toast('Paste the access token.');
+    }
 
     btn.disabled = true;
     btn.textContent = 'Connecting…';
@@ -875,12 +891,18 @@ async function saveShopify() {
         await api('/api/shopify/stores', {
             method: 'POST',
             body: JSON.stringify({
-                label: val('sh-label'), shop: val('sh-shop'), token: val('sh-token'),
+                label: val('sh-label'), shop: val('sh-shop'), auth: mode,
+                token: val('sh-token'),
+                client_id: val('sh-client-id'),
+                client_secret: val('sh-client-secret'),
             }),
         });
-        // Clear the token field before the modal closes, so the credential
-        // isn't sitting in a DOM node for the rest of the session.
-        modal.querySelector('[name=sh-token]').value = '';
+        // Clear the credential fields before the modal closes, so nothing
+        // secret sits in a DOM node for the rest of the session.
+        ['sh-token', 'sh-client-secret'].forEach((n) => {
+            const f = modal.querySelector(`[name=${n}]`);
+            if (f) f.value = '';
+        });
         modal.classList.add('hidden');
         const entry = registry.allMounted().find((m) => m.tile.type === 'shopify');
         if (entry) entry.module.refresh(entry.tile, entry.bodyEl, { force: true });
@@ -1120,6 +1142,9 @@ function wireChrome() {
     document.getElementById('cs-save')?.addEventListener('click', saveCalendarSource);
     document.getElementById('due-save')?.addEventListener('click', saveDue);
     document.getElementById('sh-save')?.addEventListener('click', saveShopify);
+    document.getElementById('shopify-modal')
+        ?.querySelector('[name=sh-auth]')
+        ?.addEventListener('change', syncShopifyFields);
     document.getElementById('gh-save')?.addEventListener('click', saveGithub);
     document.getElementById('dueread-forget')?.addEventListener('click', forgetDue);
     document.getElementById('due-modal')

@@ -398,24 +398,49 @@
             Settings &rarr; Domains.</p>
         </div>
         <div class="field">
+          <label for="sh-auth">How the app gives you credentials</label>
+          <select id="sh-auth" name="sh-auth">
+            <option value="client_credentials">Client ID and Secret (apps made since 2026)</option>
+            <option value="token">A token starting shpat_ (older apps)</option>
+          </select>
+          <p class="hint">Apps made in the Dev Dashboard show a Client ID and
+            Secret on their Settings page and no token at all. Only apps created
+            in the Shopify admin before January 1, 2026 have a
+            <code>shpat_</code> token to copy.</p>
+        </div>
+
+        <div class="field" data-sh="client_credentials">
+          <label for="sh-client-id">Client ID</label>
+          <input id="sh-client-id" name="sh-client-id" type="text"
+                 placeholder="from the app's Settings page" autocomplete="off">
+        </div>
+        <div class="field" data-sh="client_credentials">
+          <label for="sh-client-secret">Client Secret</label>
+          <input id="sh-client-secret" name="sh-client-secret" type="password"
+                 placeholder="from the same Credentials card" autocomplete="off">
+          <p class="hint">Hub trades these for an access token and fetches a new
+            one whenever the old lapses, so there's nothing to re-paste daily.
+            The secret goes to your Keychain; the token is never written down.</p>
+        </div>
+
+        <div class="field hidden" data-sh="token">
           <label for="sh-token">Admin API access token</label>
           <input id="sh-token" name="sh-token" type="password"
                  placeholder="shpat_…" autocomplete="off">
-          <p class="hint">Goes straight into your Keychain, never into a file.
-            It needs the <code>read_orders</code> scope, which covers the last
-            60 days of orders.</p>
+          <p class="hint">Goes straight into your Keychain, never into a file.</p>
         </div>
+
         <details class="field">
-          <summary>Where to get the token</summary>
-          <p class="hint">In your Shopify admin, go to Settings &rarr; Apps and
-            sales channels &rarr; Develop apps, create an app, add the
-            <code>read_orders</code> scope under Admin API access scopes, then
-            install it. The token is shown once, when you install — copy it
-            then.</p>
-          <p class="hint">If there's no "Develop apps" option, Shopify has
-            retired admin-created apps for newer stores, and you'll need to make
-            the app in the Dev Dashboard or with the Shopify CLI instead.
-            Existing apps keep working either way.</p>
+          <summary>Making the app</summary>
+          <p class="hint">The Dev Dashboard is at
+            <code>dev.shopify.com/dashboard</code>. Apps &rarr; Create app &rarr;
+            Start from Dev Dashboard &rarr; name it &rarr; Create.</p>
+          <p class="hint">On the Versions page, put <code>read_orders</code> in
+            Scopes, fill the other fields, and Release — an app needs a released
+            version before it can be installed. Install it on your store, then
+            take the Client ID and Secret from Settings &rarr; Credentials.</p>
+          <p class="hint">You need the Organization administrator or App
+            developer role to create apps.</p>
         </details>
       </div>
       <div class="modal-foot">

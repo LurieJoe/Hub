@@ -324,20 +324,50 @@ kill at whatever process inherited the number since.
 Recent orders from a connected store, newest first, with a count of what's paid
 and still waiting to ship. Click an order to open it in the Shopify admin.
 
-**Connecting a store.** Use ⚙ on the tile. You need the permanent
-`.myshopify.com` domain — the API doesn't answer on a custom domain — and an
-Admin API access token with the `read_orders` scope. The token goes into your
-Keychain, never into a file.
+### Which credentials you'll have
 
-To get the token: Shopify admin → Settings → Apps and sales channels → Develop
-apps → create an app → add `read_orders` under Admin API access scopes →
-install. The token is shown once, at install.
+Shopify changed this on January 1, 2026, and which path you're on depends
+entirely on when the app was made:
 
-If there's no "Develop apps" option, Shopify has retired admin-created custom
-apps for newer stores; new ones are made in the Dev Dashboard or with the
-Shopify CLI. Apps that already exist keep working.
+- **App made in the Shopify admin before that date** — it has a permanent
+  `shpat_` token you copy once. Settings → Apps and sales channels → Develop
+  apps still shows it.
+- **Any app made since** — created in the Dev Dashboard, and it shows no token
+  at all. You get a **Client ID** and **Client Secret**, and those get exchanged
+  for an access token that expires after 24 hours.
 
-`read_orders` reaches the last 60 days. Going back further needs
+Hub handles both. Pick which one you have at the top of the connect dialog.
+
+### Making the app (Dev Dashboard)
+
+The Dev Dashboard is at **dev.shopify.com/dashboard** — a separate site from
+your store admin. It isn't linked from the admin, which is the main reason it's
+hard to find.
+
+1. **Apps** in the left panel → **Create app** → **Start from Dev Dashboard**.
+2. Name it, then **Create**.
+3. On the **Versions** page, put `read_orders` in Scopes, fill the remaining
+   fields, and **Release**. An app needs at least one released version before it
+   can be installed anywhere — this step is easy to skip and nothing works
+   without it.
+4. Install it on your store.
+5. **Settings** → the Credentials card → copy the **Client ID** and
+   **Client Secret**.
+
+You need the Organization administrator or App developer role to create apps.
+
+### About the 24-hour expiry
+
+Nothing to do about it. Hub trades the Client ID and Secret for a token on first
+use, keeps it in memory only, and fetches a new one when the old is within five
+minutes of lapsing. The secret lives in your Keychain; the token is never
+written to disk, because something that dies in a day isn't worth persisting.
+
+Pressing ↻ re-fetches orders but deliberately keeps the token — a refresh means
+"get the orders again", not "throw away a credential good for another 23
+hours". Changing or removing the store's credentials does drop it.
+
+`read_orders` reaches the last 60 days. Going further back needs
 `read_all_orders`, which Shopify grants by request — not something a dashboard
 of recent orders runs into.
 

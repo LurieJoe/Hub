@@ -1,13 +1,22 @@
 """Shopify — recent orders from a store, read-only.
 
-Uses the REST Admin API with a custom app's access token. The token is a
-long-lived store credential, so it lives in the Keychain like a mail password
-and never touches accounts.json.
+Two ways in, because Shopify changed this on January 1, 2026:
+
+  legacy  — an app created in the Shopify admin before that date has a
+            permanent `shpat_` token you can copy once and keep.
+  client  — an app created in the Dev Dashboard (the only option for new
+            apps) shows no token at all. You get a Client ID and Client
+            Secret and exchange them for an access token that expires after
+            24 hours.
+
+The second kind is why `_access_token` exists. Hub fetches and re-fetches the
+token itself, so a daily expiry isn't something to think about: the secret
+goes in the Keychain once, and nothing needs pasting again.
 
 API version: Shopify ships a stable version each quarter and supports each for
 at least 12 months, falling forward to the oldest supported version if you
 target a retired one. Pinning an explicit version is what they recommend —
-2026-07 is supported into mid-2027, and SHOPIFY_API_VERSION in .env moves it
+2026-07 is supported into mid-2027, and api_version on the account moves it
 without a code change when that lapses.
 """
 
@@ -30,6 +39,14 @@ ORDER_WINDOW_NOTE = "Shows the last 60 days (read_orders scope)."
 _cache: dict[str, tuple[float, dict]] = {}
 CACHE_TTL = 120
 ERROR_TTL = 30
+
+# shop -> (access_token, unix expiry). Deliberately memory-only: a token is a
+# credential, and one that dies in 24h isn't worth writing to disk.
+_tokens: dict[str, tuple[str, float]] = {}
+
+# Refresh this far before the stated expiry, so a request never goes out
+# holding a token that lapses mid-flight.
+TOKEN_SKEW = 300
 
 
 class ShopifyError(Exception):
@@ -83,6 +100,67 @@ def _normalize(order: dict, domain: str) -> dict:
     }
 
 
+async def _client_credentials_token(domain: str, account: dict) -> str:
+    """Exchange Client ID + Secret for an access token (Dev Dashboard apps)."""
+    cached = _tokens.get(domain)
+    if cached and time.time() < cached[1] - TOKEN_SKEW:
+        return cached[0]
+
+    client_id = (account.get("client_id") or "").strip()
+    client_secret = get_secret(account.get("secret_ref", ""))
+    if not client_id:
+        raise ShopifyError("No Client ID configured for this store.")
+    if not client_secret:
+        raise ShopifyError(
+            f"No Client Secret in the Keychain for {account.get('secret_ref')}.")
+
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            resp = await client.post(
+                f"https://{domain}/admin/oauth/access_token",
+                data={"grant_type": "client_credentials",
+                      "client_id": client_id,
+                      "client_secret": client_secret},
+                headers={"Content-Type": "application/x-www-form-urlencoded"},
+            )
+    except httpx.HTTPError as e:
+        raise ShopifyError(f"Couldn't reach {domain} for a token: {e}") from e
+
+    if resp.status_code in (400, 401):
+        raise ShopifyError(
+            "Shopify rejected the Client ID or Secret. Check them on the app's "
+            "Settings page, and that the app is installed on this store.")
+    if resp.status_code >= 400:
+        raise ShopifyError(f"Token request returned {resp.status_code}.")
+
+    try:
+        payload = resp.json()
+    except ValueError as e:
+        raise ShopifyError("Token response wasn't readable.") from e
+
+    token = payload.get("access_token")
+    if not token:
+        raise ShopifyError("Token response contained no access token.")
+
+    # Shopify documents 24 hours; trust what it actually says when it says it.
+    lifetime = float(payload.get("expires_in") or 86400)
+    _tokens[domain] = (token, time.time() + lifetime)
+    logger.info("Shopify: new access token for %s, good for %.0fh",
+                domain, lifetime / 3600)
+    return token
+
+
+async def _access_token(domain: str, account: dict) -> str:
+    """Whichever kind of credential this store was set up with."""
+    if account.get("auth") == "client_credentials":
+        return await _client_credentials_token(domain, account)
+    token = get_secret(account.get("secret_ref", ""))
+    if not token:
+        raise ShopifyError(
+            f"No access token in the Keychain for {account.get('secret_ref')}.")
+    return token
+
+
 async def fetch_orders(account: dict, limit: int = 25) -> dict:
     """Recent orders for one store. Cached briefly — this is a polled tile."""
     domain = (account.get("shop") or "").strip()
@@ -99,10 +177,7 @@ async def fetch_orders(account: dict, limit: int = 25) -> dict:
     if cached and time.time() - cached[0] < CACHE_TTL:
         return cached[1]
 
-    token = get_secret(account.get("secret_ref", ""))
-    if not token:
-        raise ShopifyError(
-            f"No access token in the Keychain for {account.get('secret_ref')}.")
+    token = await _access_token(domain, account)
 
     version = account.get("api_version") or DEFAULT_API_VERSION
     url = f"https://{domain}/admin/api/{version}/orders.json"
@@ -119,6 +194,10 @@ async def fetch_orders(account: dict, limit: int = 25) -> dict:
         raise ShopifyError(f"Couldn't reach {domain}: {e}") from e
 
     if resp.status_code == 401:
+        _tokens.pop(domain, None)
+        if account.get("auth") == "client_credentials":
+            raise ShopifyError(
+                "Token was rejected — fetching a fresh one on the next refresh.")
         raise ShopifyError("Token rejected — it may have been rotated.")
     if resp.status_code == 403:
         raise ShopifyError(
@@ -151,7 +230,21 @@ async def fetch_orders(account: dict, limit: int = 25) -> dict:
 
 
 def clear_cache(domain: str | None = None) -> None:
+    """Drop cached orders. Deliberately keeps the access token.
+
+    Pressing refresh means "fetch the orders again", not "throw away a
+    credential that's good for another 23 hours" — discarding it here would
+    spend a token exchange on every refresh for no gain.
+    """
     if domain:
         _cache.pop(domain, None)
     else:
         _cache.clear()
+
+
+def forget_token(domain: str | None = None) -> None:
+    """Drop the cached access token — on rejection, or when credentials change."""
+    if domain:
+        _tokens.pop(domain, None)
+    else:
+        _tokens.clear()
