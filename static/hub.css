@@ -757,3 +757,42 @@ body {
     font-weight: 400;
     font-size: 0.78rem;
 }
+
+
+/* ─── Ports tile ───────────────────────────────────────── */
+
+.portrow .portnum {
+    font-variant-numeric: tabular-nums; font-weight: 700;
+    margin-right: .35rem; opacity: .85;
+}
+.portrow-exposed { border-left: 3px solid #ea580c; }
+.port-warn { color: #ea580c; font-weight: 600; }
+.port-locked { opacity: .45; cursor: help; font-size: .85em; }
+
+/* ─── Shopify tile ─────────────────────────────────────── */
+
+.shop-summary {
+    padding: .4rem .6rem; font-size: .8rem; font-weight: 600;
+    border-bottom: 1px solid var(--border); color: #ea580c;
+}
+.shop-summary.shop-clear { color: var(--muted); font-weight: 500; }
+.shoprow-action { border-left: 3px solid #ea580c; }
+.shop-status {
+    text-transform: capitalize; font-weight: 600;
+}
+.shop-unfulfilled { color: #ea580c; }
+.shop-fulfilled   { color: #16a34a; }
+.shop-partial     { color: #ca8a04; }
+
+/* ─── GitHub tile ──────────────────────────────────────── */
+
+.gh-lang {
+    font-size: .72rem; opacity: .7; margin-right: .4rem;
+}
+.gh-pill {
+    display: inline-block; padding: 0 .4rem; margin-right: .3rem;
+    border-radius: 9px; font-size: .7rem; font-weight: 600;
+    border: 1px solid currentColor;
+}
+.gh-pr    { color: #8957e5; }
+.gh-issue { color: #1a7f37; }

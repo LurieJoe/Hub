@@ -44,7 +44,8 @@ def load_accounts() -> dict:
                          "sources": [{"id": "macos", "type": "macos",
                                       "label": "Mac"}]},
             "deadlines": {"items": [], "domains": []},
-            "reminders": {"items": []}}
+            "reminders": {"items": []},
+            "shopify": []}
     try:
         with open(ACCOUNTS_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
@@ -55,7 +56,8 @@ def load_accounts() -> dict:
                          "sources": [{"id": "macos", "type": "macos",
                                       "label": "Mac"}]},
             "deadlines": {"items": [], "domains": []},
-            "reminders": {"items": []}}
+            "reminders": {"items": []},
+            "shopify": []}
     data.setdefault("mail", [])
     data.setdefault("shortcuts", [])
     data.setdefault("files", {"hidden": [], "exclude": []})
@@ -67,6 +69,7 @@ def load_accounts() -> dict:
     # certificate, a filing); reminders repeat and roll forward.
     data.setdefault("deadlines", {"items": [], "domains": []})
     data.setdefault("reminders", {"items": []})
+    data.setdefault("shopify", [])
     return data
 
 

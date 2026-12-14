@@ -15,11 +15,14 @@ import files from './tiles/files.js';
 import drafts from './tiles/drafts.js';
 import calendar from './tiles/calendar.js';
 import deadlines from './tiles/deadlines.js';
+import ports from './tiles/ports.js';
+import shopify from './tiles/shopify.js';
+import github from './tiles/github.js';
 import reminders from './tiles/reminders.js';
 import notes from './tiles/notes.js';
 
 const TYPES = Object.fromEntries(
-    [mail, shortcuts, files, drafts, notes, calendar, deadlines, reminders]
+    [mail, shortcuts, files, drafts, notes, calendar, deadlines, reminders, ports, shopify, github]
         .map((m) => [m.type, m]),
 );
 

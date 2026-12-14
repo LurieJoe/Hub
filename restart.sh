@@ -100,6 +100,9 @@ check "/api/calendar/events"     "calendar"
 check "/api/calendar/sources"    "calendar accounts"
 check "/api/deadlines"           "deadlines and renewals"
 check "/api/reminders"           "reminders"
+check "/api/ports"               "open ports"
+check "/api/shopify/stores"      "shopify"
+check "/api/github/activity"     "github"
 
 echo
 say "Reload the browser tab to be sure the front end matches."

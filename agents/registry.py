@@ -94,6 +94,18 @@ def catalog() -> list[dict]:
         "config": {}, "default": {"w": 3, "h": 3},
     })
     tiles.append({
+        "type": "ports", "instance_id": "ports", "label": "Ports",
+        "config": {}, "default": {"w": 3, "h": 4},
+    })
+    tiles.append({
+        "type": "shopify", "instance_id": "shopify", "label": "Shopify Orders",
+        "config": {}, "default": {"w": 4, "h": 4},
+    })
+    tiles.append({
+        "type": "github", "instance_id": "github", "label": "GitHub",
+        "config": {}, "default": {"w": 3, "h": 4},
+    })
+    tiles.append({
         "type": "drafts", "instance_id": "drafts", "label": "AI Drafts",
         "config": {}, "default": {"w": 3, "h": 3},
     })

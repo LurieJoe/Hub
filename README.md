@@ -291,6 +291,73 @@ in leap years.
 Rows share the Deadlines layout — **Source | Date — Note** — and open the same
 way for the full note.
 
+
+---
+
+## Ports
+
+What's listening on this Mac, with a way to stop it. A dev server outliving the
+terminal that started it is the usual reason you're here: something already
+holds 5173, and finding out what means lsof plus kill plus remembering the
+flags.
+
+Each row shows the port, the process, and a hint for ports whose number gives
+them away (5173 Vite, 3000 React, 8000 Django/FastAPI). A port bound to `*`
+rather than localhost is flagged **reachable from the network** — usually a dev
+server started with `--host`, which is worth knowing on shared wifi.
+
+Stopping is deliberately narrow. Hub refuses ports at or below 1024, processes
+owned by another user, and its own process — a kill button that can stop
+anything on the machine is a worse tool than one that stops the dev server you
+were looking for. What it will stop, it stops with SIGTERM first and only
+escalates to SIGKILL if the process ignores that, so servers get the chance to
+shut down cleanly.
+
+The pid is re-read from lsof at the moment you click, not trusted from the
+list. Pids get recycled, and a tile left open for an hour could otherwise aim a
+kill at whatever process inherited the number since.
+
+---
+
+## Shopify orders
+
+Recent orders from a connected store, newest first, with a count of what's paid
+and still waiting to ship. Click an order to open it in the Shopify admin.
+
+**Connecting a store.** Use ⚙ on the tile. You need the permanent
+`.myshopify.com` domain — the API doesn't answer on a custom domain — and an
+Admin API access token with the `read_orders` scope. The token goes into your
+Keychain, never into a file.
+
+To get the token: Shopify admin → Settings → Apps and sales channels → Develop
+apps → create an app → add `read_orders` under Admin API access scopes →
+install. The token is shown once, at install.
+
+If there's no "Develop apps" option, Shopify has retired admin-created custom
+apps for newer stores; new ones are made in the Dev Dashboard or with the
+Shopify CLI. Apps that already exist keep working.
+
+`read_orders` reaches the last 60 days. Going back further needs
+`read_all_orders`, which Shopify grants by request — not something a dashboard
+of recent orders runs into.
+
+---
+
+## GitHub
+
+Repos by most recently pushed, each with its language and what's open on it.
+Click one to open it on GitHub.
+
+**Connecting.** Use ⚙ and paste a personal access token. A fine-grained token
+is the right choice: give it the repos you want visible and read-only
+permissions for Metadata, Contents, Issues, and Pull requests. A classic token
+with `repo` also works but grants write access Hub never uses.
+
+GitHub's repo payload counts issues and PRs together, so the PR count comes
+from a single search across all the listed repos and gets subtracted out to
+leave real issues. Search is rate-limited more tightly than the rest of the
+API; if that call fails, the tile still lists repos and simply shows no PR
+counts rather than failing whole.
 ---
 
 ## Views, and adding tiles
@@ -376,7 +443,8 @@ hub/
 │   ├── mail_agent.py       per-account poll loops
 │   └── ai_drafts.py        draft queue + approval gate
 ├── routers/                tiles, mail, drafts, launcher, files,
-│                           calendar, deadlines, reminders
+│                           calendar, deadlines, reminders,
+│                           ports, shopify, github
 └── static/
     ├── style.css           ported from daily-hub (8 themes)
     ├── hub.css             Hub's own component layer

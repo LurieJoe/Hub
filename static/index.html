@@ -377,6 +377,87 @@
     </div>
   </div>
 
+  <!-- Connect a Shopify store -->
+  <div class="modal hidden" id="shopify-modal">
+    <div class="modal-card" style="width:min(460px,92vw)">
+      <div class="modal-head">
+        <span>🛒 Connect a Shopify store</span>
+        <button data-act="close-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="sh-label">Name it</label>
+          <input id="sh-label" name="sh-label" type="text" placeholder="Classic Duos">
+        </div>
+        <div class="field">
+          <label for="sh-shop">Store domain</label>
+          <input id="sh-shop" name="sh-shop" type="text"
+                 placeholder="classic-duos-tees.myshopify.com">
+          <p class="hint">The permanent <code>.myshopify.com</code> domain, not your
+            custom one — the API only answers on that one. Find it under
+            Settings &rarr; Domains.</p>
+        </div>
+        <div class="field">
+          <label for="sh-token">Admin API access token</label>
+          <input id="sh-token" name="sh-token" type="password"
+                 placeholder="shpat_…" autocomplete="off">
+          <p class="hint">Goes straight into your Keychain, never into a file.
+            It needs the <code>read_orders</code> scope, which covers the last
+            60 days of orders.</p>
+        </div>
+        <details class="field">
+          <summary>Where to get the token</summary>
+          <p class="hint">In your Shopify admin, go to Settings &rarr; Apps and
+            sales channels &rarr; Develop apps, create an app, add the
+            <code>read_orders</code> scope under Admin API access scopes, then
+            install it. The token is shown once, when you install — copy it
+            then.</p>
+          <p class="hint">If there's no "Develop apps" option, Shopify has
+            retired admin-created apps for newer stores, and you'll need to make
+            the app in the Dev Dashboard or with the Shopify CLI instead.
+            Existing apps keep working either way.</p>
+        </details>
+      </div>
+      <div class="modal-foot">
+        <button data-act="close-modal">Cancel</button>
+        <button class="primary" id="sh-save">Connect</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Save a GitHub token -->
+  <div class="modal hidden" id="github-modal">
+    <div class="modal-card" style="width:min(460px,92vw)">
+      <div class="modal-head">
+        <span>🐙 Connect GitHub</span>
+        <button data-act="close-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="gh-token">Personal access token</label>
+          <input id="gh-token" name="gh-token" type="password"
+                 placeholder="github_pat_… or ghp_…" autocomplete="off">
+          <p class="hint">Stored in your Keychain, never in a file.</p>
+        </div>
+        <details class="field">
+          <summary>Which token to make</summary>
+          <p class="hint">On GitHub: Settings &rarr; Developer settings &rarr;
+            Personal access tokens &rarr; Fine-grained tokens. Give it access to
+            the repos you want to see, and read-only permissions for
+            <strong>Metadata</strong>, <strong>Contents</strong>,
+            <strong>Issues</strong>, and <strong>Pull requests</strong>.</p>
+          <p class="hint">A classic token with <code>repo</code> works too, but
+            that grants write access as well, which Hub never uses. The
+            fine-grained one is the safer choice.</p>
+        </details>
+      </div>
+      <div class="modal-foot">
+        <button data-act="close-modal">Cancel</button>
+        <button class="primary" id="gh-save">Save token</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Read a deadline or reminder -->
   <div class="modal hidden" id="dueread-modal">
     <div class="modal-card" style="width:min(520px,92vw)">

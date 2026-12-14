@@ -23,7 +23,8 @@ from agents import bus, mail_agent, registry
 from config import ROOT, settings
 from routers import (
     calendar_router, deadlines_router, drafts_router, files_router,
-    launcher_router, mail_router, reminders_router, tiles_router,
+    github_router, launcher_router, mail_router, ports_router,
+    reminders_router, shopify_router, tiles_router,
 )
 
 logging.basicConfig(level=logging.INFO,
@@ -94,6 +95,9 @@ app.include_router(files_router.router)
 app.include_router(calendar_router.router)
 app.include_router(deadlines_router.router)
 app.include_router(reminders_router.router)
+app.include_router(ports_router.router)
+app.include_router(shopify_router.router)
+app.include_router(github_router.router)
 
 
 @app.get("/api/events")

@@ -853,6 +853,78 @@ async function saveDue() {
     }
 }
 
+/* --- connecting Shopify and GitHub --- */
+
+function openShopifyForm() {
+    const modal = document.getElementById('shopify-modal');
+    modal.querySelectorAll('input').forEach((i) => { i.value = ''; });
+    modal.classList.remove('hidden');
+    setTimeout(() => modal.querySelector('[name=sh-label]')?.focus(), 50);
+}
+
+async function saveShopify() {
+    const modal = document.getElementById('shopify-modal');
+    const val = (n) => modal.querySelector(`[name=${n}]`).value.trim();
+    const btn = document.getElementById('sh-save');
+    if (!val('sh-shop')) return toast('Enter the store domain.');
+    if (!val('sh-token')) return toast('Paste the access token.');
+
+    btn.disabled = true;
+    btn.textContent = 'Connecting…';
+    try {
+        await api('/api/shopify/stores', {
+            method: 'POST',
+            body: JSON.stringify({
+                label: val('sh-label'), shop: val('sh-shop'), token: val('sh-token'),
+            }),
+        });
+        // Clear the token field before the modal closes, so the credential
+        // isn't sitting in a DOM node for the rest of the session.
+        modal.querySelector('[name=sh-token]').value = '';
+        modal.classList.add('hidden');
+        const entry = registry.allMounted().find((m) => m.tile.type === 'shopify');
+        if (entry) entry.module.refresh(entry.tile, entry.bodyEl, { force: true });
+        toast('Store connected.');
+    } catch (e) {
+        toast(e.message);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Connect';
+    }
+}
+
+function openGithubForm() {
+    const modal = document.getElementById('github-modal');
+    modal.querySelector('[name=gh-token]').value = '';
+    modal.classList.remove('hidden');
+    setTimeout(() => modal.querySelector('[name=gh-token]')?.focus(), 50);
+}
+
+async function saveGithub() {
+    const modal = document.getElementById('github-modal');
+    const field = modal.querySelector('[name=gh-token]');
+    const btn = document.getElementById('gh-save');
+    if (!field.value.trim()) return toast('Paste a token.');
+
+    btn.disabled = true;
+    btn.textContent = 'Saving…';
+    try {
+        await api('/api/github/token', {
+            method: 'POST', body: JSON.stringify({ token: field.value.trim() }),
+        });
+        field.value = '';
+        modal.classList.add('hidden');
+        const entry = registry.allMounted().find((m) => m.tile.type === 'github');
+        if (entry) entry.module.refresh(entry.tile, entry.bodyEl, { force: true });
+        toast('Token saved.');
+    } catch (e) {
+        toast(e.message);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Save token';
+    }
+}
+
 /* --- live updates --- */
 
 function startSse() {
@@ -1047,6 +1119,8 @@ function wireChrome() {
     document.getElementById('reader-move')?.addEventListener('click', () => readerAction('move'));
     document.getElementById('cs-save')?.addEventListener('click', saveCalendarSource);
     document.getElementById('due-save')?.addEventListener('click', saveDue);
+    document.getElementById('sh-save')?.addEventListener('click', saveShopify);
+    document.getElementById('gh-save')?.addEventListener('click', saveGithub);
     document.getElementById('dueread-forget')?.addEventListener('click', forgetDue);
     document.getElementById('due-modal')
         ?.querySelector('[name=due-kind]')
@@ -1071,6 +1145,8 @@ function wireChrome() {
     document.addEventListener('hub:move', (ev) => openMove(ev.detail));
     document.addEventListener('hub:read-due', (ev) => openDueReader(ev.detail));
     document.addEventListener('hub:add-due', (ev) => openDueForm(ev.detail));
+    document.addEventListener('hub:connect-shopify', () => openShopifyForm());
+    document.addEventListener('hub:connect-github', () => openGithubForm());
     document.addEventListener('hub:add-calendar', () => openCalendarSources());
     document.addEventListener('hub:hidden-files',
         (ev) => openHiddenFiles(ev.detail.tileId));
