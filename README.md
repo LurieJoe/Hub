@@ -230,7 +230,8 @@ Adjust the span or hide a calendar via `calendar` in `accounts.json`:
 
 ## Deadlines and renewals
 
-Three sources, one list sorted by what bites first:
+Fixed dates that go overdue and stay overdue until you deal with them. Three
+sources, one list sorted by what bites first:
 
 - **Dates you type in** — an annual report, an insurance renewal, a filing fee.
 - **TLS certificate expiry**, read straight off the live handshake.
@@ -256,9 +257,6 @@ Click a row to open it. The list truncates a long note to one line; the reader
 shows the whole thing, along with the full date, the countdown, and where the
 row came from.
 
-The **+** button adds either a domain (which yields both a cert row and a
-registration row) or a dated item with its own source and note.
-
 **Retrying.** Certificates are checked on every load. Registration lookups are
 cached for six hours, because a renewal date doesn't move — but a *failed*
 lookup is only held for two minutes, so a timeout clears itself rather than
@@ -269,6 +267,29 @@ ignoring the cache entirely, which is usually why you're pressing it.
 A domain that neither resolves nor appears in RDAP is reported as "no such
 domain — check the spelling", since that combination is nearly always a typo
 rather than two coincidental failures.
+
+---
+
+## Reminders
+
+A separate tile, because deadlines and reminders behave differently in the one
+way that matters. A deadline is a fixed date that goes overdue and stays there
+until you deal with it. A reminder repeats and **rolls forward** to its next
+occurrence once the day passes, so it never sits at "47 days overdue". A
+certificate expiring is a deadline; invoicing on the 1st is a reminder.
+
+Repeat options are weekly, monthly, every 3 months, and yearly. The date you
+pick is the first occurrence — choose the 1st for a monthly reminder — and the
+tile shows the next one with a ↻ beside the countdown.
+
+Every occurrence is computed from that first date, never from the previous one.
+That matters for month ends: a reminder set for the 31st lands on Feb 28 and
+then returns to Mar 31, rather than drifting onto the 28th permanently. Feb 29
+on a yearly repeat falls back to Feb 28 in common years and returns to the 29th
+in leap years.
+
+Rows share the Deadlines layout — **Source | Date — Note** — and open the same
+way for the full note.
 
 ---
 
@@ -355,7 +376,7 @@ hub/
 │   ├── mail_agent.py       per-account poll loops
 │   └── ai_drafts.py        draft queue + approval gate
 ├── routers/                tiles, mail, drafts, launcher, files,
-│                           calendar, deadlines
+│                           calendar, deadlines, reminders
 └── static/
     ├── style.css           ported from daily-hub (8 themes)
     ├── hub.css             Hub's own component layer

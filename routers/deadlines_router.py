@@ -2,7 +2,7 @@
 
 Three sources, one sorted list:
 
-  * dated items you type in (LLC annual report, insurance, a filing)
+  * dated items you type in (an annual report, insurance, a filing)
   * TLS certificate expiry, read straight off the live handshake
   * domain registration expiry via RDAP
 
@@ -42,6 +42,9 @@ def _prefs() -> dict:
     p.setdefault("items", [])
     p.setdefault("domains", [])
     return p
+
+
+
 
 
 def _days_until(when: date) -> int:

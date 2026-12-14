@@ -43,7 +43,8 @@ def load_accounts() -> dict:
             "calendar": {"days": 3, "exclude": [],
                          "sources": [{"id": "macos", "type": "macos",
                                       "label": "Mac"}]},
-            "deadlines": {"items": [], "domains": []}}
+            "deadlines": {"items": [], "domains": []},
+            "reminders": {"items": []}}
     try:
         with open(ACCOUNTS_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
@@ -53,7 +54,8 @@ def load_accounts() -> dict:
             "calendar": {"days": 3, "exclude": [],
                          "sources": [{"id": "macos", "type": "macos",
                                       "label": "Mac"}]},
-            "deadlines": {"items": [], "domains": []}}
+            "deadlines": {"items": [], "domains": []},
+            "reminders": {"items": []}}
     data.setdefault("mail", [])
     data.setdefault("shortcuts", [])
     data.setdefault("files", {"hidden": [], "exclude": []})
@@ -61,7 +63,10 @@ def load_accounts() -> dict:
                                  "sources": [{"id": "macos",
                                               "type": "macos",
                                               "label": "Mac"}]})
+    # Two different jobs: deadlines are fixed dates that go overdue (a
+    # certificate, a filing); reminders repeat and roll forward.
     data.setdefault("deadlines", {"items": [], "domains": []})
+    data.setdefault("reminders", {"items": []})
     return data
 
 

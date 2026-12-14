@@ -99,6 +99,7 @@ check "/api/files/hide"          "hide recent files"
 check "/api/calendar/events"     "calendar"
 check "/api/calendar/sources"    "calendar accounts"
 check "/api/deadlines"           "deadlines and renewals"
+check "/api/reminders"           "reminders"
 
 echo
 say "Reload the browser tab to be sure the front end matches."

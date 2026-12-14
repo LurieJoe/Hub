@@ -558,24 +558,24 @@ body {
     font-weight: 600;
 }
 
-/* ─── Deadlines tile ───────────────────────────────────── */
+/* ─── Deadline / reminder rows (shared) ────────────────── */
 
-.deadline { border-left: 3px solid transparent; }
-.deadline .deadline-days { font-variant-numeric: tabular-nums; font-weight: 600; }
+.duerow { border-left: 3px solid transparent; }
+.duerow .duerow-days { font-variant-numeric: tabular-nums; font-weight: 600; }
 
-.deadline-overdue { border-left-color: #dc2626; }
-.deadline-overdue .deadline-days { color: #dc2626; }
+.duerow-overdue { border-left-color: #dc2626; }
+.duerow-overdue .duerow-days { color: #dc2626; }
 
-.deadline-urgent  { border-left-color: #ea580c; }
-.deadline-urgent .deadline-days { color: #ea580c; }
+.duerow-urgent  { border-left-color: #ea580c; }
+.duerow-urgent .duerow-days { color: #ea580c; }
 
-.deadline-soon    { border-left-color: #ca8a04; }
-.deadline-soon .deadline-days { color: #ca8a04; }
+.duerow-soon    { border-left-color: #ca8a04; }
+.duerow-soon .duerow-days { color: #ca8a04; }
 
-.deadline-ok      { border-left-color: transparent; }
-.deadline-ok .deadline-days { color: var(--text-faint); }
+.duerow-ok      { border-left-color: transparent; }
+.duerow-ok .duerow-days { color: var(--text-faint); }
 
-.deadline-unknown .deadline-days { color: var(--text-faint); }
+.duerow-unknown .duerow-days { color: var(--text-faint); }
 
 /* ─── Calendar legend and warnings ─────────────────────── */
 
@@ -742,12 +742,18 @@ body {
 .reader-body { padding-bottom: 16px; }
 .reader-body.reader-html { white-space: normal; }
 
-.dl-sep { color: var(--text-faint); opacity: 0.7; padding: 0 1px; }
+.rm-sep { color: var(--text-faint); opacity: 0.7; padding: 0 1px; }
 
-.dl-countdown {
+.due-countdown {
     font-weight: 600;
     font-variant-numeric: tabular-nums;
 }
-.dl-countdown.deadline-overdue-text { color: #dc2626; }
-.dl-countdown.deadline-urgent-text  { color: #ea580c; }
-.dl-countdown.deadline-soon-text    { color: #ca8a04; }
+.due-countdown.duerow-overdue-text { color: #dc2626; }
+.due-countdown.duerow-urgent-text  { color: #ea580c; }
+.due-countdown.duerow-soon-text    { color: #ca8a04; }
+
+.recur-mark {
+    color: var(--text-faint);
+    font-weight: 400;
+    font-size: 0.78rem;
+}

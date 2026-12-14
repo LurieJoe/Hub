@@ -90,6 +90,10 @@ def catalog() -> list[dict]:
         "config": {}, "default": {"w": 3, "h": 4},
     })
     tiles.append({
+        "type": "reminders", "instance_id": "reminders", "label": "Reminders",
+        "config": {}, "default": {"w": 3, "h": 3},
+    })
+    tiles.append({
         "type": "drafts", "instance_id": "drafts", "label": "AI Drafts",
         "config": {}, "default": {"w": 3, "h": 3},
     })

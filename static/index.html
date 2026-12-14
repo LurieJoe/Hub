@@ -224,54 +224,67 @@
     </div>
   </div>
 
-  <!-- Add a deadline or domain -->
-  <div class="modal hidden" id="deadline-modal">
-    <div class="modal-card" style="width:min(420px,92vw)">
+  <!-- Add a deadline or a reminder -->
+  <div class="modal hidden" id="due-modal">
+    <div class="modal-card" style="width:min(430px,92vw)">
       <div class="modal-head">
-        <span>⏳ Track something</span>
+        <span data-due-title>Track something</span>
         <button data-act="close-modal">✕</button>
       </div>
       <div class="modal-body">
-        <div class="field">
-          <label for="dl-kind">What is it?</label>
-          <select id="dl-kind" name="dl-kind">
+        <div class="field" data-due="deadlines">
+          <label for="due-kind">What is it?</label>
+          <select id="due-kind" name="due-kind">
             <option value="domain">A domain — track its cert and renewal</option>
             <option value="item">A date — filing, renewal, anything</option>
           </select>
         </div>
 
-        <div class="field" data-dl="domain">
-          <label for="dl-domain">Domain</label>
-          <input id="dl-domain" name="dl-domain" type="text" placeholder="lurielabs.com">
+        <div class="field" data-kind="domain">
+          <label for="due-domain">Domain</label>
+          <input id="due-domain" name="due-domain" type="text" placeholder="lurielabs.com">
           <p class="hint">Adds two rows: TLS certificate expiry read from the live
             connection, and registration expiry from RDAP.</p>
         </div>
 
-        <div class="field hidden" data-dl="item">
-          <label for="dl-label">Label</label>
-          <input id="dl-label" name="dl-label" type="text"
+        <div class="field hidden" data-kind="item">
+          <label for="due-label">Title</label>
+          <input id="due-label" name="due-label" type="text"
                  placeholder="MA annual report">
         </div>
-        <div class="field hidden" data-dl="item">
-          <label for="dl-date">Date</label>
-          <input id="dl-date" name="dl-date" type="date">
+        <div class="field hidden" data-kind="item">
+          <label for="due-date" data-due-datelabel>Date</label>
+          <input id="due-date" name="due-date" type="date">
         </div>
-        <div class="field hidden" data-dl="item">
-          <label for="dl-source">Source (optional)</label>
-          <input id="dl-source" name="dl-source" type="text"
+        <div class="field hidden" data-kind="item" data-due="reminders">
+          <label for="due-recurrence">Repeat</label>
+          <select id="due-recurrence" name="due-recurrence">
+            <option value="none">Doesn't repeat</option>
+            <option value="weekly">Every week</option>
+            <option value="monthly">Every month</option>
+            <option value="quarterly">Every 3 months</option>
+            <option value="yearly">Every year</option>
+          </select>
+          <p class="hint">A repeating reminder rolls to its next date once the day
+            passes, instead of sitting there overdue. The date above is the first
+            one — pick the 1st for a monthly reminder.</p>
+        </div>
+        <div class="field hidden" data-kind="item">
+          <label for="due-source">Source (optional)</label>
+          <input id="due-source" name="due-source" type="text"
                  placeholder="Mass. Secretary of State">
-          <p class="hint">Who you renew or file this with. Shown under the title
-            as <em>Source | Date</em>. Certificates and domains fill this in
-            themselves from the issuer and registrar.</p>
+          <p class="hint">Who you file or renew this with. Shown under the title as
+            <em>Source | Date</em>. Certificates and domains fill this in
+            themselves.</p>
         </div>
-        <div class="field hidden" data-dl="item">
-          <label for="dl-note">Note (optional)</label>
-          <input id="dl-note" name="dl-note" type="text" placeholder="$500 filing fee">
+        <div class="field hidden" data-kind="item">
+          <label for="due-note">Note (optional)</label>
+          <input id="due-note" name="due-note" type="text" placeholder="$500 filing fee">
         </div>
       </div>
       <div class="modal-foot">
         <button data-act="close-modal">Cancel</button>
-        <button class="primary" id="dl-save">Track it</button>
+        <button class="primary" id="due-save">Track it</button>
       </div>
     </div>
   </div>
@@ -364,17 +377,17 @@
     </div>
   </div>
 
-  <!-- Read a deadline -->
-  <div class="modal hidden" id="dlread-modal">
+  <!-- Read a deadline or reminder -->
+  <div class="modal hidden" id="dueread-modal">
     <div class="modal-card" style="width:min(520px,92vw)">
       <div class="modal-head">
-        <span data-dlread-title>Deadline</span>
+        <span data-dueread-title>Details</span>
         <button data-act="close-modal">✕</button>
       </div>
-      <div class="reader-meta" data-dlread-meta></div>
-      <div class="modal-body reader-body reader-html" data-dlread-body></div>
+      <div class="reader-meta" data-dueread-meta></div>
+      <div class="modal-body reader-body reader-html" data-dueread-body></div>
       <div class="modal-foot">
-        <button id="dlread-forget" class="danger">Stop tracking</button>
+        <button id="dueread-forget" class="danger">Stop tracking</button>
         <button data-act="close-modal">Close</button>
       </div>
     </div>

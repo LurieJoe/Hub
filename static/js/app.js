@@ -693,16 +693,20 @@ async function saveCalendarSource() {
     }
 }
 
-/* --- reading a deadline --- */
+/* --- reading a deadline or reminder --- */
 
-let deadlineContext = null;
+/* One reader and one form serve both tiles. They show the same kind of row and
+ * differ only in which endpoint they talk to and whether repeats apply, so
+ * `mode` carries that rather than duplicating the whole dialog. */
 
-function openDeadlineReader(detail) {
-    deadlineContext = detail;
+let dueContext = null;
+
+function openDueReader(detail) {
+    dueContext = detail;
     const row = detail.row;
-    const modal = document.getElementById('dlread-modal');
+    const modal = document.getElementById('dueread-modal');
 
-    modal.querySelector('[data-dlread-title]').textContent = row.label;
+    modal.querySelector('[data-dueread-title]').textContent = row.label;
 
     const date = row.date
         ? new Date(`${row.date}T00:00:00`).toLocaleDateString(undefined,
@@ -715,43 +719,53 @@ function openDeadlineReader(detail) {
         : row.days === 1 ? 'tomorrow'
         : `in ${row.days} days`;
 
-    const kindLabel = { item: 'Deadline', cert: 'TLS certificate',
+    const kindLabel = { item: detail.mode === 'reminders' ? 'Reminder' : 'Deadline',
+                        cert: 'TLS certificate',
                         domain: 'Domain registration' }[row.kind] || row.kind;
+    const repeats = row.recurrence_label
+        ? `↻ Repeats ${row.recurrence_label}`
+        : 'Doesn\'t repeat';
+    const firstOn = row.recurrence_label && row.anchor
+        ? ` · first on ${new Date(`${row.anchor}T00:00:00`).toLocaleDateString(
+            undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`
+        : '';
 
-    modal.querySelector('[data-dlread-meta]').innerHTML = `
-    <div class="reader-line"><span class="reader-key">When</span>
+    modal.querySelector('[data-dueread-meta]').innerHTML = `
+    <div class="reader-line"><span class="reader-key">${
+        row.recurrence_label ? 'Next' : 'When'}</span>
       <span class="reader-from">${esc(date)}</span></div>
     <div class="reader-line"><span class="reader-key">Due</span>
-      <span class="dl-countdown ${esc(row.urgency)}-text">${esc(countdown)}</span></div>
+      <span class="due-countdown ${esc(row.urgency)}-text">${esc(countdown)}</span></div>
     ${row.source ? `<div class="reader-line"><span class="reader-key">Source</span>
       <span>${esc(row.source)}</span></div>` : ''}
     <div class="reader-line"><span class="reader-key">Type</span>
-      <span>${esc(kindLabel)}</span></div>`;
+      <span>${esc(kindLabel)}</span></div>
+    ${detail.mode === 'reminders' ? `<div class="reader-line">
+      <span class="reader-key">Repeats</span>
+      <span>${esc(repeats)}${esc(firstOn)}</span></div>` : ''}`;
 
-    // The note is the reason this modal exists: in the list it's one truncated
-    // line, here it wraps in full.
-    modal.querySelector('[data-dlread-body]').innerHTML = row.note
+    // The note is why this modal exists: one truncated line in the list, the
+    // whole thing here.
+    modal.querySelector('[data-dueread-body]').innerHTML = row.note
         ? linkify(row.note)
         : '<em>No note.</em>';
 
     modal.classList.remove('hidden');
 }
 
-async function forgetDeadline() {
-    if (!deadlineContext) return;
-    const { row, tileId } = deadlineContext;
-    const what = row.kind === 'item' ? 'this deadline'
+async function forgetDue() {
+    if (!dueContext) return;
+    const { row, tileId, mode } = dueContext;
+    const what = row.kind === 'item'
+        ? (mode === 'reminders' ? 'this reminder' : 'this deadline')
         : `${row.key} (both its certificate and registration rows)`;
     if (!confirm(`Stop tracking ${what}?`)) return;
     try {
-        if (row.kind === 'item') {
-            await api('/api/deadlines/items/remove', {
-                method: 'POST', body: JSON.stringify({ label: row.key }) });
-        } else {
-            await api('/api/deadlines/domains/remove', {
-                method: 'POST', body: JSON.stringify({ domain: row.key }) });
-        }
-        document.getElementById('dlread-modal').classList.add('hidden');
+        const path = row.kind === 'item' ? 'items/remove' : 'domains/remove';
+        const payload = row.kind === 'item' ? { label: row.key } : { domain: row.key };
+        await api(`/api/${mode}/${path}`, {
+            method: 'POST', body: JSON.stringify(payload) });
+        document.getElementById('dueread-modal').classList.add('hidden');
         const entry = registry.getMounted(tileId);
         if (entry) entry.module.refresh(entry.tile, entry.bodyEl);
         toast('Stopped tracking.');
@@ -760,49 +774,76 @@ async function forgetDeadline() {
     }
 }
 
-/* --- add a deadline or domain --- */
+/* --- adding a deadline or reminder --- */
 
-function openDeadlineForm(tileId) {
-    const modal = document.getElementById('deadline-modal');
-    modal.dataset.tileId = tileId || '';
+let dueFormMode = 'deadlines';
+
+function openDueForm(detail) {
+    dueFormMode = detail.mode || 'deadlines';
+    const modal = document.getElementById('due-modal');
+    modal.dataset.tileId = detail.tileId || '';
     modal.querySelectorAll('input').forEach((i) => { i.value = ''; });
-    modal.querySelector('[name=dl-kind]').value = 'domain';
-    syncDeadlineFields();
+    modal.querySelector('[name=due-recurrence]').value = 'none';
+
+    const isReminder = dueFormMode === 'reminders';
+    modal.querySelector('[data-due-title]').textContent =
+        isReminder ? '🔔 Add a reminder' : '⏳ Track a deadline';
+    modal.querySelector('[data-due-datelabel]').textContent =
+        isReminder ? 'First date' : 'Date';
+
+    // Domains belong to deadlines; repeats belong to reminders.
+    modal.querySelectorAll('[data-due]').forEach((el) => {
+        el.classList.toggle('hidden', el.dataset.due !== dueFormMode);
+    });
+    modal.querySelector('[name=due-kind]').value = isReminder ? 'item' : 'domain';
+    syncDueFields();
+
     modal.classList.remove('hidden');
-    setTimeout(() => modal.querySelector('[name=dl-domain]').focus(), 50);
+    setTimeout(() => {
+        const first = isReminder ? '[name=due-label]' : '[name=due-domain]';
+        modal.querySelector(first)?.focus();
+    }, 50);
 }
 
-function syncDeadlineFields() {
-    const modal = document.getElementById('deadline-modal');
-    const kind = modal.querySelector('[name=dl-kind]').value;
-    modal.querySelectorAll('[data-dl]').forEach((el) => {
-        el.classList.toggle('hidden', el.dataset.dl !== kind);
+function syncDueFields() {
+    const modal = document.getElementById('due-modal');
+    const kind = dueFormMode === 'reminders'
+        ? 'item'
+        : modal.querySelector('[name=due-kind]').value;
+    modal.querySelectorAll('[data-kind]').forEach((el) => {
+        el.classList.toggle('hidden', el.dataset.kind !== kind);
+    });
+    // The repeat picker only belongs to reminders, whatever the kind.
+    modal.querySelectorAll('[data-due="reminders"]').forEach((el) => {
+        el.classList.toggle('hidden', dueFormMode !== 'reminders');
     });
 }
 
-async function saveDeadline() {
-    const modal = document.getElementById('deadline-modal');
-    const kind = modal.querySelector('[name=dl-kind]').value;
+async function saveDue() {
+    const modal = document.getElementById('due-modal');
     const val = (n) => modal.querySelector(`[name=${n}]`).value.trim();
-    const btn = document.getElementById('dl-save');
+    const btn = document.getElementById('due-save');
+    const kind = dueFormMode === 'reminders' ? 'item' : val('due-kind');
 
     btn.disabled = true;
     try {
         if (kind === 'domain') {
-            if (!val('dl-domain')) return toast('Enter a domain.');
+            if (!val('due-domain')) return toast('Enter a domain.');
             await api('/api/deadlines/domains', {
-                method: 'POST', body: JSON.stringify({ domain: val('dl-domain') }) });
+                method: 'POST', body: JSON.stringify({ domain: val('due-domain') }) });
         } else {
-            if (!val('dl-label')) return toast('Give it a label.');
-            if (!val('dl-date')) return toast('Pick a date.');
-            await api('/api/deadlines/items', {
-                method: 'POST',
-                body: JSON.stringify({ label: val('dl-label'), date: val('dl-date'),
-                                       note: val('dl-note'),
-                                       source: val('dl-source') }) });
+            if (!val('due-label')) return toast('Give it a title.');
+            if (!val('due-date')) return toast('Pick a date.');
+            const payload = {
+                label: val('due-label'), date: val('due-date'),
+                note: val('due-note'), source: val('due-source'),
+            };
+            if (dueFormMode === 'reminders') payload.recurrence = val('due-recurrence');
+            await api(`/api/${dueFormMode}/items`, {
+                method: 'POST', body: JSON.stringify(payload) });
         }
         modal.classList.add('hidden');
-        const entry = registry.allMounted().find((m) => m.tile.type === 'deadlines');
+        const entry = registry.allMounted().find((m) => m.tile.type === dueFormMode);
         if (entry) entry.module.refresh(entry.tile, entry.bodyEl);
         toast('Tracking it.');
     } catch (e) {
@@ -1004,9 +1045,12 @@ function wireChrome() {
     document.getElementById('reader-reply')?.addEventListener('click', () => readerAction('reply'));
     document.getElementById('reader-delete')?.addEventListener('click', () => readerAction('delete'));
     document.getElementById('reader-move')?.addEventListener('click', () => readerAction('move'));
-    document.getElementById('dl-save')?.addEventListener('click', saveDeadline);
-    document.getElementById('dlread-forget')?.addEventListener('click', forgetDeadline);
     document.getElementById('cs-save')?.addEventListener('click', saveCalendarSource);
+    document.getElementById('due-save')?.addEventListener('click', saveDue);
+    document.getElementById('dueread-forget')?.addEventListener('click', forgetDue);
+    document.getElementById('due-modal')
+        ?.querySelector('[name=due-kind]')
+        ?.addEventListener('change', syncDueFields);
     document.getElementById('calsource-modal')
         ?.querySelector('[name=cs-link]')
         ?.addEventListener('change', syncCalSourceFields);
@@ -1022,17 +1066,12 @@ function wireChrome() {
             toast('Removed.');
         } catch (e) { toast(e.message); }
     });
-    document.getElementById('deadline-modal')
-        ?.querySelector('[name=dl-kind]')
-        ?.addEventListener('change', syncDeadlineFields);
 
     document.addEventListener('hub:toast', (ev) => toast(ev.detail.text));
     document.addEventListener('hub:move', (ev) => openMove(ev.detail));
+    document.addEventListener('hub:read-due', (ev) => openDueReader(ev.detail));
+    document.addEventListener('hub:add-due', (ev) => openDueForm(ev.detail));
     document.addEventListener('hub:add-calendar', () => openCalendarSources());
-    document.addEventListener('hub:read-deadline',
-        (ev) => openDeadlineReader(ev.detail));
-    document.addEventListener('hub:add-deadline',
-        (ev) => openDeadlineForm(ev.detail.tileId));
     document.addEventListener('hub:hidden-files',
         (ev) => openHiddenFiles(ev.detail.tileId));
     document.addEventListener('hub:compose', (ev) => openCompose(ev.detail));

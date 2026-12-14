@@ -15,10 +15,11 @@ import files from './tiles/files.js';
 import drafts from './tiles/drafts.js';
 import calendar from './tiles/calendar.js';
 import deadlines from './tiles/deadlines.js';
+import reminders from './tiles/reminders.js';
 import notes from './tiles/notes.js';
 
 const TYPES = Object.fromEntries(
-    [mail, shortcuts, files, drafts, notes, calendar, deadlines]
+    [mail, shortcuts, files, drafts, notes, calendar, deadlines, reminders]
         .map((m) => [m.type, m]),
 );
 
@@ -120,7 +121,7 @@ export function createTile(tile) {
             // mail folder, whatever the tile marked up as selectable.
             const row = ev.target.closest(
                 '[data-path], [data-folder], [data-open], [data-open-event],'
-                + ' [data-open-deadline]');
+                + ' [data-open-due]');
             if (row && mod.action) {
                 el.classList.add('tile-busy');
                 try {
