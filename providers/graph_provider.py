@@ -246,17 +246,32 @@ class GraphProvider(MailProvider):
             ))
         return out
 
-    def get_body(self, message_id: str, folder: str | None = None) -> str:
+    def _raw_body(self, message_id: str) -> dict:
         with httpx.Client(timeout=30) as c:
             r = c.get(f"{GRAPH}/me/messages/{message_id}",
                       headers=self._headers(), params={"$select": "body"})
             r.raise_for_status()
-            body = r.json().get("body") or {}
+            return r.json().get("body") or {}
+
+    def get_body(self, message_id: str, folder: str | None = None) -> str:
+        body = self._raw_body(message_id)
         content = body.get("content", "")
         if body.get("contentType") == "html":
             from providers.imap_provider import _strip_html
             return _strip_html(content)
         return content
+
+    def get_content(self, message_id: str, folder: str | None = None) -> dict:
+        from providers import mail_html
+        from providers.imap_provider import _strip_html
+
+        body = self._raw_body(message_id)
+        content = body.get("content", "")
+        if body.get("contentType") == "html":
+            safe, blocked = mail_html.sanitize(content)
+            return {"text": _strip_html(content), "html": safe,
+                    "blocked_images": blocked}
+        return {"text": content, "html": "", "blocked_images": 0}
 
     # --- write ---
 

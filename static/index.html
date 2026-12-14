@@ -257,6 +257,14 @@
           <input id="dl-date" name="dl-date" type="date">
         </div>
         <div class="field hidden" data-dl="item">
+          <label for="dl-source">Source (optional)</label>
+          <input id="dl-source" name="dl-source" type="text"
+                 placeholder="Mass. Secretary of State">
+          <p class="hint">Who you renew or file this with. Shown under the title
+            as <em>Source | Date</em>. Certificates and domains fill this in
+            themselves from the issuer and registrar.</p>
+        </div>
+        <div class="field hidden" data-dl="item">
           <label for="dl-note">Note (optional)</label>
           <input id="dl-note" name="dl-note" type="text" placeholder="$500 filing fee">
         </div>
@@ -351,6 +359,22 @@
       <div class="reader-meta" data-event-meta></div>
       <div class="modal-body reader-body" data-event-body></div>
       <div class="modal-foot" data-event-foot>
+        <button data-act="close-modal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Read a deadline -->
+  <div class="modal hidden" id="dlread-modal">
+    <div class="modal-card" style="width:min(520px,92vw)">
+      <div class="modal-head">
+        <span data-dlread-title>Deadline</span>
+        <button data-act="close-modal">✕</button>
+      </div>
+      <div class="reader-meta" data-dlread-meta></div>
+      <div class="modal-body reader-body reader-html" data-dlread-body></div>
+      <div class="modal-foot">
+        <button id="dlread-forget" class="danger">Stop tracking</button>
         <button data-act="close-modal">Close</button>
       </div>
     </div>

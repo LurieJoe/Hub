@@ -199,10 +199,14 @@ export default {
         if (openId) {
             const msg = findMessage(tile, openId);
             const data = await api(
-                `${base}/messages/${encodeURIComponent(openId)}/body${fq}`);
+                `${base}/messages/${encodeURIComponent(openId)}/content${fq}`);
             return document.dispatchEvent(new CustomEvent('hub:read-mail', {
                 detail: {
-                    accountId, messageId: openId, body: data.body || '',
+                    accountId, messageId: openId,
+                    text: data.text || '', html: data.html || '',
+                    blocked_images: data.blocked_images || 0,
+                    // Replies quote the plain text, never the markup.
+                    body: data.text || '',
                     message: msg, label: tile.label, folder,
                     tileId: tile.instance_id,
                 },

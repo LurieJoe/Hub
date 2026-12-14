@@ -330,8 +330,7 @@ function openReader(detail) {
     ${received ? `<div class="reader-line"><span class="reader-key">When</span>
       <span>${esc(received)}</span></div>` : ''}`;
 
-    modal.querySelector('[data-reader-body]').innerHTML =
-        body ? linkify(body) : '<em>(no text content)</em>';
+    renderMessageBody(modal.querySelector('[data-reader-body]'), detail);
 
     // A Join button goes in the footer with the other actions, not wedged
     // into the top of the message text.
@@ -397,6 +396,79 @@ async function readerAction(what) {
     } catch (e) {
         toast(e.message);
     }
+}
+
+/* Render a message body: real HTML where there is any, text otherwise.
+ *
+ * HTML goes in a sandboxed iframe rather than straight into the page. It is
+ * already sanitized server-side, but an iframe with no allow-scripts means
+ * nothing in an email can execute even if something slipped through, and it
+ * keeps the sender's CSS from leaking out and restyling Hub. */
+function renderMessageBody(host, detail) {
+    const { html, text, blocked_images: blocked } = detail;
+
+    // pre-wrap is right for plain text and wrong for markup: the newlines in
+    // the template below would render as blank lines above the frame.
+    host.classList.toggle('reader-html', Boolean(html));
+
+    if (!html) {
+        host.innerHTML = text ? linkify(text) : '<em>(no text content)</em>';
+        return;
+    }
+
+    host.innerHTML = `
+    ${blocked ? `<div class="images-blocked">
+        <span>${blocked} remote image${blocked === 1 ? '' : 's'} not loaded —
+          they can tell the sender you opened this.</span>
+        <button data-act="show-images">Show images</button>
+      </div>` : ''}
+    <iframe class="mail-frame" sandbox="allow-same-origin allow-popups
+        allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>`;
+
+    const frame = host.querySelector('.mail-frame');
+    paintFrame(frame, html, false);
+
+    host.querySelector('[data-act="show-images"]')?.addEventListener('click', (ev) => {
+        paintFrame(frame, html, true);
+        ev.target.closest('.images-blocked').remove();
+    });
+}
+
+function paintFrame(frame, html, withImages) {
+    // Put the parked URLs back only when asked.
+    const markup = withImages
+        ? html.replace(/data-hub-src=/g, 'src=')
+        : html;
+
+    // allow-scripts is deliberately absent, so this document can never run JS.
+    frame.srcdoc = `<!DOCTYPE html><html><head>
+      <meta charset="utf-8">
+      <meta name="referrer" content="no-referrer">
+      <base target="_blank">
+      <style>
+        html, body { margin: 0; padding: 0; }
+        body {
+          font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+          color: #1a1a1a; background: #fff;
+          word-break: break-word; overflow-x: hidden;
+        }
+        img { max-width: 100%; height: auto; }
+        table { max-width: 100%; }
+        a { color: #0b57d0; }
+      </style></head><body>${markup}</body></html>`;
+
+    // Size the frame to its content. Readable without allow-scripts because
+    // allow-same-origin is granted; nothing in the frame can execute.
+    frame.onload = () => {
+        try {
+            const doc = frame.contentDocument;
+            const height = Math.max(
+                doc.body?.scrollHeight || 0, doc.documentElement?.scrollHeight || 0);
+            if (height) frame.style.height = `${Math.min(height + 24, 20000)}px`;
+        } catch (e) {
+            frame.style.height = '460px';   // cross-origin for some reason
+        }
+    };
 }
 
 /* --- reading an event --- */
@@ -621,6 +693,73 @@ async function saveCalendarSource() {
     }
 }
 
+/* --- reading a deadline --- */
+
+let deadlineContext = null;
+
+function openDeadlineReader(detail) {
+    deadlineContext = detail;
+    const row = detail.row;
+    const modal = document.getElementById('dlread-modal');
+
+    modal.querySelector('[data-dlread-title]').textContent = row.label;
+
+    const date = row.date
+        ? new Date(`${row.date}T00:00:00`).toLocaleDateString(undefined,
+            { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+        : 'no date';
+    const countdown = row.days === null || row.days === undefined
+        ? 'unknown'
+        : row.days < 0 ? `${Math.abs(row.days)} days overdue`
+        : row.days === 0 ? 'today'
+        : row.days === 1 ? 'tomorrow'
+        : `in ${row.days} days`;
+
+    const kindLabel = { item: 'Deadline', cert: 'TLS certificate',
+                        domain: 'Domain registration' }[row.kind] || row.kind;
+
+    modal.querySelector('[data-dlread-meta]').innerHTML = `
+    <div class="reader-line"><span class="reader-key">When</span>
+      <span class="reader-from">${esc(date)}</span></div>
+    <div class="reader-line"><span class="reader-key">Due</span>
+      <span class="dl-countdown ${esc(row.urgency)}-text">${esc(countdown)}</span></div>
+    ${row.source ? `<div class="reader-line"><span class="reader-key">Source</span>
+      <span>${esc(row.source)}</span></div>` : ''}
+    <div class="reader-line"><span class="reader-key">Type</span>
+      <span>${esc(kindLabel)}</span></div>`;
+
+    // The note is the reason this modal exists: in the list it's one truncated
+    // line, here it wraps in full.
+    modal.querySelector('[data-dlread-body]').innerHTML = row.note
+        ? linkify(row.note)
+        : '<em>No note.</em>';
+
+    modal.classList.remove('hidden');
+}
+
+async function forgetDeadline() {
+    if (!deadlineContext) return;
+    const { row, tileId } = deadlineContext;
+    const what = row.kind === 'item' ? 'this deadline'
+        : `${row.key} (both its certificate and registration rows)`;
+    if (!confirm(`Stop tracking ${what}?`)) return;
+    try {
+        if (row.kind === 'item') {
+            await api('/api/deadlines/items/remove', {
+                method: 'POST', body: JSON.stringify({ label: row.key }) });
+        } else {
+            await api('/api/deadlines/domains/remove', {
+                method: 'POST', body: JSON.stringify({ domain: row.key }) });
+        }
+        document.getElementById('dlread-modal').classList.add('hidden');
+        const entry = registry.getMounted(tileId);
+        if (entry) entry.module.refresh(entry.tile, entry.bodyEl);
+        toast('Stopped tracking.');
+    } catch (e) {
+        toast(e.message);
+    }
+}
+
 /* --- add a deadline or domain --- */
 
 function openDeadlineForm(tileId) {
@@ -659,7 +798,8 @@ async function saveDeadline() {
             await api('/api/deadlines/items', {
                 method: 'POST',
                 body: JSON.stringify({ label: val('dl-label'), date: val('dl-date'),
-                                       note: val('dl-note') }) });
+                                       note: val('dl-note'),
+                                       source: val('dl-source') }) });
         }
         modal.classList.add('hidden');
         const entry = registry.allMounted().find((m) => m.tile.type === 'deadlines');
@@ -865,6 +1005,7 @@ function wireChrome() {
     document.getElementById('reader-delete')?.addEventListener('click', () => readerAction('delete'));
     document.getElementById('reader-move')?.addEventListener('click', () => readerAction('move'));
     document.getElementById('dl-save')?.addEventListener('click', saveDeadline);
+    document.getElementById('dlread-forget')?.addEventListener('click', forgetDeadline);
     document.getElementById('cs-save')?.addEventListener('click', saveCalendarSource);
     document.getElementById('calsource-modal')
         ?.querySelector('[name=cs-link]')
@@ -888,6 +1029,8 @@ function wireChrome() {
     document.addEventListener('hub:toast', (ev) => toast(ev.detail.text));
     document.addEventListener('hub:move', (ev) => openMove(ev.detail));
     document.addEventListener('hub:add-calendar', () => openCalendarSources());
+    document.addEventListener('hub:read-deadline',
+        (ev) => openDeadlineReader(ev.detail));
     document.addEventListener('hub:add-deadline',
         (ev) => openDeadlineForm(ev.detail.tileId));
     document.addEventListener('hub:hidden-files',

@@ -33,6 +33,7 @@ from datetime import datetime, timezone
 from email.header import decode_header, make_header
 from email.message import EmailMessage
 
+from providers import mail_html
 from providers.base import MailProvider, Message
 from credentials import get_secret
 
@@ -303,8 +304,20 @@ class ImapProvider(MailProvider):
             self._close(conn)
 
     def get_body(self, message_id: str, folder: str | None = None) -> str:
+        """Plain text — what the AI drafter reads."""
         msg = self._fetch_raw(message_id, folder)
         return _body_text(msg) if msg else ""
+
+    def get_content(self, message_id: str, folder: str | None = None) -> dict:
+        """Both representations, for the reader. HTML is sanitized and has its
+        remote images parked (see mail_html)."""
+        msg = self._fetch_raw(message_id, folder)
+        if msg is None:
+            return {"text": "", "html": "", "blocked_images": 0}
+        content = mail_html.from_message(msg)
+        if not content["text"]:
+            content["text"] = _body_text(msg)
+        return content
 
     def get_raw(self, message_id: str, folder: str | None = None):
         return self._fetch_raw(message_id, folder)

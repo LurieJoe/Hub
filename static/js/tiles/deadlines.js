@@ -13,6 +13,27 @@ function countdown(row) {
     return `${Math.round(row.days / 30)}mo`;
 }
 
+export function longDate(iso) {
+    if (!iso) return '';
+    return new Date(`${iso}T00:00:00`).toLocaleDateString(undefined,
+        { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+/* Second line: "Source | Date — Note".
+ *
+ * Source answers "who do I renew this with", which the title never does —
+ * a certificate row and a registration row for the same domain are renewed in
+ * completely different places. It's read off the certificate issuer or the
+ * RDAP registrar where we can, and typed in otherwise. */
+function subLine(row) {
+    const parts = [];
+    if (row.source) parts.push(esc(row.source));
+    if (row.date) parts.push(esc(longDate(row.date)));
+    let line = parts.join(' <span class="dl-sep">|</span> ');
+    if (row.note) line += `${line ? ' — ' : ''}${esc(row.note)}`;
+    return line || '<span class="dl-sep">no date</span>';
+}
+
 export default {
     type: 'deadlines',
     icon: '⏳',
@@ -43,18 +64,16 @@ export default {
             return;
         }
 
-        body.innerHTML = data.deadlines.map((row) => `
-      <div class="mail-item deadline deadline-${esc(row.urgency)}"
-           data-kind="${esc(row.kind)}" data-key="${esc(row.key)}">
+        tile._rows = data.deadlines;
+        body.innerHTML = data.deadlines.map((row, i) => `
+      <div class="mail-item deadline mail-clickable deadline-${esc(row.urgency)}"
+           data-kind="${esc(row.kind)}" data-key="${esc(row.key)}"
+           data-open-deadline="${i}" title="Click to open">
         <div class="mail-row">
           <span class="mail-sender">${ICON[row.kind] || '•'} ${esc(row.label)}</span>
           <span class="mail-time deadline-days">${esc(countdown(row))}</span>
         </div>
-        <div class="mail-subject">
-          ${row.date ? esc(new Date(`${row.date}T00:00:00`)
-              .toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })) : ''}
-          ${row.note ? ` — ${esc(row.note)}` : ''}
-        </div>
+        <div class="mail-subject">${subLine(row)}</div>
         <div class="mail-actions">
           <button data-act="forget" title="Stop tracking">✕</button>
         </div>
@@ -71,6 +90,17 @@ export default {
         if (act === 'add') {
             return document.dispatchEvent(new CustomEvent('hub:add-deadline',
                 { detail: { tileId: tile.instance_id } }));
+        }
+
+        // Open a row — a long note is truncated in the list, so there has to
+        // be somewhere to read the whole thing.
+        const idx = target?.closest?.('[data-open-deadline]')?.dataset?.openDeadline;
+        if (idx !== undefined && !act) {
+            const row = (tile._rows || [])[Number(idx)];
+            if (row) {
+                return document.dispatchEvent(new CustomEvent('hub:read-deadline',
+                    { detail: { row, tileId: tile.instance_id } }));
+            }
         }
         if (act === 'forget') {
             const row = target.closest('[data-kind]');

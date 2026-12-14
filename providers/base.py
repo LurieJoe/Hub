@@ -52,6 +52,11 @@ class MailProvider:
     def get_body(self, message_id: str, folder: str | None = None) -> str:
         raise NotImplementedError
 
+    def get_content(self, message_id: str, folder: str | None = None) -> dict:
+        """{text, html, blocked_images} — HTML already sanitized."""
+        return {"text": self.get_body(message_id, folder),
+                "html": "", "blocked_images": 0}
+
     def unread_count(self, folder: str | None = None) -> int:
         raise NotImplementedError
 

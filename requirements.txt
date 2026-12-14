@@ -7,6 +7,9 @@ msal==1.31.0
 
 # CalDAV calendars (IONOS webmail, Fastmail, Nextcloud, anything standard)
 caldav==3.7.0
+
+# Sanitizes email HTML before the reader shows it
+nh3==0.3.8
 icalendar==7.3.3
 
 # macOS only — the Calendar tile reads EventKit through this. Everything else

@@ -699,3 +699,55 @@ body {
     font-size: 0.68rem;
     margin-left: 4px;
 }
+
+/* ─── HTML message bodies ──────────────────────────────── */
+
+.mail-frame {
+    width: 100%;
+    min-height: 180px;
+    border: none;
+    border-radius: 6px;
+    background: #fff;
+    display: block;
+}
+
+.images-blocked {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    border-radius: 6px;
+    background: var(--item-hover);
+    border: 1px solid var(--tile-border);
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    line-height: 1.4;
+}
+
+.images-blocked button {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 5px;
+    padding: 4px 11px;
+    font-size: 0.74rem;
+    cursor: pointer;
+    white-space: nowrap;
+    flex: 0 0 auto;
+}
+.images-blocked button:hover { background: var(--accent-hover); }
+
+/* The reader scrolls the modal, not the frame. */
+.reader-body { padding-bottom: 16px; }
+.reader-body.reader-html { white-space: normal; }
+
+.dl-sep { color: var(--text-faint); opacity: 0.7; padding: 0 1px; }
+
+.dl-countdown {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.dl-countdown.deadline-overdue-text { color: #dc2626; }
+.dl-countdown.deadline-urgent-text  { color: #ea580c; }
+.dl-countdown.deadline-soon-text    { color: #ca8a04; }

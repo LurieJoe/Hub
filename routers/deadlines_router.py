@@ -62,31 +62,46 @@ def _urgency(days: int | None) -> str:
 
 # --- certificates --------------------------------------------------------
 
-def _cert_expiry(host: str, port: int = 443, timeout: float = 8.0) -> tuple[date | None, str]:
-    """Expiry date from the live TLS handshake."""
+def _issuer_name(cert: dict) -> str:
+    """Who issued the certificate — the organization, falling back to the CN.
+
+    getpeercert() hands back issuer as nested tuples of (key, value) pairs,
+    one per RDN, so it needs flattening before anything useful comes out.
+    """
+    fields = {}
+    for rdn in (cert or {}).get("issuer", ()):
+        for key, value in rdn:
+            fields.setdefault(key, value)
+    return fields.get("organizationName") or fields.get("commonName") or ""
+
+
+def _cert_expiry(host: str, port: int = 443,
+                 timeout: float = 8.0) -> tuple[date | None, str, str]:
+    """(expiry, error, issuer) from the live TLS handshake."""
     ctx = ssl.create_default_context()
     try:
         with socket.create_connection((host, port), timeout=timeout) as sock:
             with ctx.wrap_socket(sock, server_hostname=host) as tls:
                 cert = tls.getpeercert()
     except ssl.SSLCertVerificationError as e:
-        return None, f"certificate problem: {e.verify_message or e}"
+        return None, f"certificate problem: {e.verify_message or e}", ""
     except (socket.gaierror, socket.timeout, TimeoutError):
-        return None, "host unreachable"
+        return None, "host unreachable", ""
     except OSError as e:
-        return None, str(e)
+        return None, str(e), ""
 
+    issuer = _issuer_name(cert or {})
     raw = (cert or {}).get("notAfter")
     if not raw:
-        return None, "no expiry in certificate"
+        return None, "no expiry in certificate", issuer
     try:
         # e.g. 'Mar  9 12:00:00 2027 GMT'. strptime won't attach a timezone from
         # %Z, so say it explicitly and convert, same as the RDAP path.
         parsed = datetime.strptime(raw, "%b %d %H:%M:%S %Y %Z").replace(
             tzinfo=timezone.utc)
-        return _local_date(parsed), ""
+        return _local_date(parsed), "", issuer
     except ValueError:
-        return None, f"unreadable expiry: {raw}"
+        return None, f"unreadable expiry: {raw}", issuer
 
 
 # --- domain registration -------------------------------------------------
@@ -123,28 +138,53 @@ def _parse_rdap_expiry(payload: dict) -> date | None:
     return None
 
 
-async def _rdap_once(domain: str) -> tuple[date | None, str]:
+def _registrar_name(payload: dict) -> str:
+    """The registrar from an RDAP response.
+
+    It lives in an entity whose roles include "registrar", with the display
+    name in a jCard — vcardArray[1] is a list of [name, params, type, value]
+    entries, and the one called "fn" is the human-readable name.
+    """
+    for entity in payload.get("entities", []) or []:
+        if "registrar" not in (entity.get("roles") or []):
+            continue
+        vcard = entity.get("vcardArray")
+        if isinstance(vcard, list) and len(vcard) > 1:
+            for entry in vcard[1]:
+                if isinstance(entry, list) and len(entry) >= 4 and entry[0] == "fn":
+                    if entry[3]:
+                        return str(entry[3])
+        if entity.get("handle"):
+            return str(entity["handle"])
+    return ""
+
+
+async def _rdap_once(domain: str) -> tuple[date | None, str, str]:
     async with httpx.AsyncClient(timeout=25, follow_redirects=True) as c:
         r = await c.get(RDAP.format(domain=domain),
                         headers={"Accept": "application/rdap+json"})
     if r.status_code == 404:
-        return None, "not registered"
+        return None, "not registered", ""
     if r.status_code != 200:
-        return None, f"RDAP returned {r.status_code}"
-    expires = _parse_rdap_expiry(r.json())
-    return expires, "" if expires else "no expiry published"
+        return None, f"RDAP returned {r.status_code}", ""
+    payload = r.json()
+    expires = _parse_rdap_expiry(payload)
+    return (expires, "" if expires else "no expiry published",
+            _registrar_name(payload))
 
 
-async def _domain_expiry(domain: str, force: bool = False) -> tuple[date | None, str]:
+async def _domain_expiry(domain: str,
+                         force: bool = False) -> tuple[date | None, str, str]:
     now = datetime.now(timezone.utc).timestamp()
     hit = _cache.get(domain)
     if hit and not force:
         age = now - hit[0]
         ttl = _ERROR_TTL if hit[1].get("error") else _CACHE_TTL
         if age < ttl:
-            return hit[1].get("expires"), hit[1].get("error", "")
+            return (hit[1].get("expires"), hit[1].get("error", ""),
+                    hit[1].get("registrar", ""))
 
-    result: tuple[date | None, str] = (None, "")
+    result: tuple[date | None, str, str] = (None, "", "")
     # rdap.org fans out to each registry, and a slow registry shows up as a
     # timeout rather than an answer. One retry turns most of those into data.
     for attempt in (1, 2):
@@ -153,14 +193,15 @@ async def _domain_expiry(domain: str, force: bool = False) -> tuple[date | None,
             break
         except (httpx.ReadTimeout, httpx.ConnectTimeout, httpx.PoolTimeout):
             if attempt == 2:
-                result = (None, "timed out — will retry")
+                result = (None, "timed out — will retry", "")
             else:
                 await asyncio.sleep(1.5)
         except Exception as e:
-            result = (None, f"lookup failed: {type(e).__name__}")
+            result = (None, f"lookup failed: {type(e).__name__}", "")
             break
 
-    _cache[domain] = (now, {"expires": result[0], "error": result[1]})
+    _cache[domain] = (now, {"expires": result[0], "error": result[1],
+                            "registrar": result[2]})
     return result
 
 
@@ -184,6 +225,7 @@ async def deadlines(refresh: bool = False):
             "kind": "item",
             "label": item.get("label", "(untitled)"),
             "note": item.get("note", ""),
+            "source": item.get("source", ""),
             "date": when.isoformat(),
             "days": days,
             "urgency": _urgency(days),
@@ -197,8 +239,8 @@ async def deadlines(refresh: bool = False):
         reg_results = await asyncio.gather(
             *[_domain_expiry(d, force=refresh) for d in domains])
 
-        for domain, (cert_date, cert_err), (reg_date, reg_err) in zip(
-                domains, cert_results, reg_results):
+        for domain, (cert_date, cert_err, issuer), (reg_date, reg_err, registrar) \
+                in zip(domains, cert_results, reg_results):
             # Nothing resolves and nothing is registered: almost always a typo,
             # which is a far more useful thing to say than two separate errors.
             if (cert_date is None and reg_date is None
@@ -210,6 +252,8 @@ async def deadlines(refresh: bool = False):
                 "kind": "cert",
                 "label": f"{domain} — TLS certificate",
                 "note": cert_err or "",
+                # Who issued it, read off the certificate itself.
+                "source": issuer,
                 "date": cert_date.isoformat() if cert_date else None,
                 "days": cert_days,
                 "urgency": _urgency(cert_days),
@@ -220,6 +264,8 @@ async def deadlines(refresh: bool = False):
                 "kind": "domain",
                 "label": f"{domain} — registration",
                 "note": reg_err or "",
+                # Who you renew it with, from RDAP.
+                "source": registrar,
                 "date": reg_date.isoformat() if reg_date else None,
                 "days": reg_days,
                 "urgency": _urgency(reg_days),
@@ -236,6 +282,7 @@ class ItemRequest(BaseModel):
     label: str
     date: str
     note: str = ""
+    source: str = ""
 
 
 @router.post("/items")
@@ -252,7 +299,7 @@ async def add_item(req: ItemRequest):
     prefs.setdefault("domains", [])
     items = prefs.setdefault("items", [])
     items.append({"label": req.label.strip(), "date": req.date[:10],
-                  "note": req.note.strip()})
+                  "note": req.note.strip(), "source": req.source.strip()})
     save_accounts(data)
     return {"items": items}
 

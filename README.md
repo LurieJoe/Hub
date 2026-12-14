@@ -85,11 +85,31 @@ and the badge counting unread from the server rather than from the page shown.
 (It used to fetch only unread, which meant a message vanished the moment you
 opened it. That's a notifier, not an inbox.)
 
-Click any message to read it. The reader shows From, To, and When, makes URLs in
-the body clickable, and marks the message read on open, the way a mail client
-does. If the body contains a meeting link — Zoom, Teams, Meet, Webex and the
-rest — a **Join meeting** button appears in the footer alongside Reply, Move,
-and Delete.
+Click any message to read it. The reader shows From, To, and When, marks the
+message read on open, and offers Reply, Move, and Delete. If the body contains a
+meeting link — Zoom, Teams, Meet, Webex and the rest — a **Join meeting** button
+appears in the footer.
+
+### HTML mail
+
+Most mail is HTML, and marketing mail is often *only* HTML — sometimes a single
+image. Flattening that to text leaves a stray alt attribute and a number, so the
+reader renders the real thing, with three precautions:
+
+1. **Sanitized server-side** with nh3 (Rust's ammonia). Scripts, event handlers,
+   iframes, forms, `javascript:` URLs, and unknown tags are removed; tables,
+   inline styles, and links survive so the mail still looks like itself.
+2. **Remote images are not loaded until you ask.** A unique image URL in a
+   marketing email is a read receipt — it tells the sender when you opened it
+   and roughly where you were. A banner says how many were held back, and
+   **Show images** loads them. CSS `url()` is neutralized too, since a
+   background image phones home exactly like an `<img>`.
+3. **Rendered in a sandboxed iframe** with no `allow-scripts` and
+   `referrerpolicy="no-referrer"`, so nothing in an email can execute even if it
+   slipped past the sanitizer, and the sender's CSS can't leak out and restyle
+   Hub.
+
+Replies quote the plain-text part, never the markup.
 
 **Reply** quotes the original properly: an `On <date>, <sender> wrote:`
 attribution followed by the body prefixed with `> `, with the cursor at the top
@@ -225,8 +245,19 @@ whatever arrives makes two registrars disagree by a day about the same moment.
 Rows are banded: overdue, within 14 days, within 45, and beyond. Anything that
 couldn't be dated sorts last with a reason rather than pretending to be urgent.
 
+Each row shows its title, then **Source | Date — Note** underneath. Source
+answers "who do I renew this with", which the title never does: `lurielabs.com`
+can have a Let's Encrypt certificate and an IONOS registration, renewed in
+completely different places. It's filled in automatically where possible — read
+off the certificate's issuer, or the registrar from RDAP — and typed in for
+anything you add yourself.
+
+Click a row to open it. The list truncates a long note to one line; the reader
+shows the whole thing, along with the full date, the countdown, and where the
+row came from.
+
 The **+** button adds either a domain (which yields both a cert row and a
-registration row) or a dated item.
+registration row) or a dated item with its own source and note.
 
 **Retrying.** Certificates are checked on every load. Registration lookups are
 cached for six hours, because a renewal date doesn't move — but a *failed*

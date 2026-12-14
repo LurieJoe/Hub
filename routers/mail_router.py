@@ -73,6 +73,16 @@ async def refresh(account_id: str):
     return await mail_agent.refresh(account_id)
 
 
+@router.get("/{account_id}/messages/{message_id}/content")
+async def content(account_id: str, message_id: str, folder: str | None = None):
+    """What the reader shows: sanitized HTML when there is any, plus text."""
+    provider = _provider(account_id)
+    try:
+        return await asyncio.to_thread(provider.get_content, message_id, folder)
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=str(e))
+
+
 @router.get("/{account_id}/messages/{message_id}/body")
 async def body(account_id: str, message_id: str, folder: str | None = None):
     provider = _provider(account_id)
