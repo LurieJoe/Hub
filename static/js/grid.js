@@ -25,6 +25,24 @@
  *
  *  3. Animation stays off until after the initial restore, otherwise every page
  *     load visibly shuffles the tiles into place.
+ *
+ *  4. Saving only on dragstop/resizestop (fix 1) meant adding or closing a tile
+ *     never persisted. A tile you added had no saved cell, so the next load
+ *     fell through to GridStack's own placement. attach/detach save explicitly.
+ *     These are user gestures like a drag, so they don't reopen the feedback
+ *     loop fix 1 closed, which came from GridStack's own async reflow events.
+ *
+ *  5. Pass 2 restored tiles in DOM order, which is mount order: mail accounts
+ *     first, notes last. With float:false each tile is placed against the board
+ *     as it stands at that instant, not the finished layout, so a tile whose
+ *     cell was still empty got pulled upward into it and the tile that owned
+ *     that cell was pushed down. Two tiles in one column swapped on every
+ *     reload, and re-dragging them saved a layout that restored the same way.
+ *     Placement now runs in board order — by target row, then column — so
+ *     every cell above a tile is already occupied before it is placed.
+ *     Sorting alone wasn't enough: updating a tile that still had a live node
+ *     re-compacted the whole board each time. Members are detached first, so
+ *     each one is a fresh insert and the result depends only on the layout.
  */
 
 const LAYOUT_KEY = 'hub-layout-v2';
@@ -171,6 +189,18 @@ function savedPositions(view) {
     return map;
 }
 
+/* A tile with nothing saved and nothing remembered goes below everything that
+ * does have a position, rather than wherever GridStack finds a gap — a gap is
+ * usually a cell another tile is about to claim. */
+function nextFreeRow(positions, members) {
+    let bottom = 0;
+    members.forEach((id) => {
+        const p = positions[id] || defaultPos[id];
+        if (p) bottom = Math.max(bottom, (p.y ?? 0) + (p.h || 2));
+    });
+    return { x: 0, y: bottom, w: 3, h: 3 };
+}
+
 function saveLayout() {
     if (switching || !grid) return;
     const layout = grid.getGridItems()
@@ -201,33 +231,39 @@ export function applyView(view) {
 
     grid.batchUpdate();
 
-    // Pass 1 — detach non-members entirely. Must precede pass 2 (note 2 above).
+    // Pass 1 — clear the engine completely: hide non-members, and detach
+    // members too (note 5). Updating a live node re-compacts the board against
+    // whatever is on it at that instant, so each update fights the one before.
+    // Starting empty makes placement depend only on the saved layout.
     tiles.forEach((el) => {
-        if (members.includes(el.dataset.tileId)) return;
         if (el.gridstackNode) grid.removeWidget(el, false);
-        el.style.display = 'none';
+        if (!members.includes(el.dataset.tileId)) el.style.display = 'none';
     });
 
-    // Pass 2 — re-attach members at their saved cell, else their catalog default.
-    tiles.forEach((el) => {
-        const id = el.dataset.tileId;
-        if (!members.includes(id)) return;
-        const p = positions[id] || defaultPos[id];
-        if (p) {
-            el.setAttribute('gs-x', p.x ?? 0);
-            el.setAttribute('gs-y', Math.max(0, p.y ?? 0));
-            el.setAttribute('gs-w', p.w || 2);
-            el.setAttribute('gs-h', p.h || 2);
-        }
+    // Pass 2 — re-attach members at their saved cell, else their catalog
+    // default. Order matters: see note 5. Top-to-bottom, left-to-right, by the
+    // cell each tile is headed for — not the order they happen to sit in the
+    // DOM.
+    const placeable = tiles
+        .filter((el) => members.includes(el.dataset.tileId))
+        .map((el) => {
+            const id = el.dataset.tileId;
+            return { el, id,
+                     p: positions[id] || defaultPos[id]
+                        || nextFreeRow(positions, members) };
+        })
+        .sort((a, b) => ((a.p.y ?? 0) - (b.p.y ?? 0))
+                     || ((a.p.x ?? 0) - (b.p.x ?? 0)));
+
+    placeable.forEach(({ el, p }) => {
+        el.setAttribute('gs-x', p.x ?? 0);
+        el.setAttribute('gs-y', Math.max(0, p.y ?? 0));
+        el.setAttribute('gs-w', p.w || 2);
+        el.setAttribute('gs-h', p.h || 2);
         el.style.display = '';
-        if (!el.gridstackNode) {
-            grid.makeWidget(el);
-        } else if (p) {
-            grid.update(el, {
-                x: p.x ?? 0, y: Math.max(0, p.y ?? 0),
-                w: p.w || 2, h: p.h || 2, noMove: false, noResize: false,
-            });
-        }
+        // Every member was detached above, so this is always a fresh insert
+        // into a board that already holds everything above and left of it.
+        grid.makeWidget(el);
     });
 
     grid.commit();
@@ -261,11 +297,18 @@ export function init() {
 
 /** Put a tile on the current view's board at the next free slot. */
 export function attach(el) {
-    if (grid && !el.gridstackNode) grid.makeWidget(el);
+    if (grid && !el.gridstackNode) {
+        grid.makeWidget(el);
+        // Record where it landed, or the next load places it from scratch.
+        saveLayout();
+    }
 }
 
 export function detach(el) {
-    if (grid && el.gridstackNode) grid.removeWidget(el, false);
+    if (grid && el.gridstackNode) {
+        grid.removeWidget(el, false);
+        saveLayout();
+    }
     el.style.display = 'none';
 }
 
