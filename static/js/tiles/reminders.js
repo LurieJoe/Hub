@@ -36,7 +36,8 @@ export default {
             return;
         }
         tile._rows = data.reminders;
-        body.innerHTML = renderRows(data.reminders);
+        // The note lives in the reader for reminders — see subLine in dated.js.
+        body.innerHTML = renderRows(data.reminders, { showNote: false });
     },
 
     async action(tile, body, act, target) {

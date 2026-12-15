@@ -819,3 +819,7 @@ body {
     /* The header is the drag handle; this element must not be. */
     -webkit-user-select: text; user-select: text;
 }
+
+.duerow-hasnote {
+    opacity: .45; margin-left: .35rem; letter-spacing: .08em; cursor: help;
+}

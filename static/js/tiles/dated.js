@@ -25,21 +25,32 @@ export function longDate(iso) {
         { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
-/* Second line: "Source | Date — Note".
+/* Second line: "Source | Date", plus the note where the tile wants it.
  *
  * Source answers "who do I renew this with", which the title never does: a
  * certificate row and a registration row for one domain are renewed in
- * completely different places. */
-export function subLine(row) {
+ * completely different places.
+ *
+ * Deadlines show the note inline — a renewal's note is usually a short "what
+ * this costs" worth seeing at a glance. Reminders don't: a reminder's note
+ * tends to be the detail you need only once you're acting on it, and inline it
+ * crowds the row and gets truncated anyway. It's one click away in both. */
+export function subLine(row, showNote = true) {
     const parts = [];
     if (row.source) parts.push(esc(row.source));
     if (row.date) parts.push(esc(longDate(row.date)));
     let line = parts.join(' <span class="rm-sep">|</span> ');
-    if (row.note) line += `${line ? ' — ' : ''}${esc(row.note)}`;
+    if (showNote && row.note) line += `${line ? ' — ' : ''}${esc(row.note)}`;
+    // With the note hidden there's nothing to say the row holds one, so mark
+    // it — otherwise a note you wrote is a note you forget you wrote.
+    if (!showNote && row.note) {
+        line += `<span class="duerow-hasnote" title="Has a note — click to read">`
+             + `···</span>`;
+    }
     return line || '<span class="rm-sep">no date</span>';
 }
 
-export function rowHtml(row, index) {
+export function rowHtml(row, index, showNote = true) {
     return `
     <div class="mail-item duerow mail-clickable duerow-${esc(row.urgency)}"
          data-kind="${esc(row.kind)}" data-key="${esc(row.key)}"
@@ -50,13 +61,15 @@ export function rowHtml(row, index) {
             ? `<span class="recur-mark" title="Repeats ${esc(row.recurrence_label)}">↻</span> `
             : ''}${esc(countdown(row))}</span>
       </div>
-      <div class="mail-subject">${subLine(row)}</div>
+      <div class="mail-subject">${subLine(row, showNote)}</div>
       <div class="mail-actions">
         <button data-act="forget" title="Stop tracking">✕</button>
       </div>
     </div>`;
 }
 
-export function renderRows(rows) {
-    return rows.map(rowHtml).join('');
+export function renderRows(rows, { showNote = true } = {}) {
+    // Not rows.map(rowHtml): map passes the array as a third argument, which
+    // would land in showNote and read as truthy.
+    return rows.map((row, i) => rowHtml(row, i, showNote)).join('');
 }

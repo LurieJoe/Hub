@@ -288,8 +288,11 @@ then returns to Mar 31, rather than drifting onto the 28th permanently. Feb 29
 on a yearly repeat falls back to Feb 28 in common years and returns to the 29th
 in leap years.
 
-Rows share the Deadlines layout — **Source | Date — Note** — and open the same
-way for the full note.
+Rows show **Source | Date** and, unlike Deadlines, leave the note out of the
+list — a reminder's note is often something you'd rather not have sitting on
+screen (an invoice amount, a rate), and it's usually detail you only need once
+you're acting on it. A row that has a note is marked with a faint `···`; click
+to read it.
 
 
 
