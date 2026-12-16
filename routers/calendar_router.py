@@ -76,17 +76,25 @@ async def events(days: int | None = None, refresh: bool = False):
     results = await asyncio.gather(
         *[asyncio.to_thread(_read_source, cfg, span) for cfg in configured])
 
+    # Hiding a calendar is applied here, after the per-source caches, so it
+    # takes effect immediately and works the same for every source type —
+    # each source only knows about its own config, not this preference.
+    hidden = {e.lower() for e in prefs.get("exclude", [])}
+
     merged: list[dict] = []
     status = []
     for cfg, (items, error) in zip(configured, results):
-        merged.extend(items)
+        kept = [e for e in items if (e.get("calendar") or "").lower() not in hidden]
+        merged.extend(kept)
         status.append({
             "id": cfg.get("id"),
             "label": cfg.get("label", cfg.get("id")),
             "type": cfg.get("type"),
             "ok": not error,
-            "detail": error or f"{len(items)} event(s)",
-            "count": len(items),
+            "detail": error or (
+                f"{len(kept)} event(s)" if len(kept) == len(items)
+                else f"{len(kept)} event(s), {len(items) - len(kept)} hidden"),
+            "count": len(kept),
         })
 
     merged.sort(key=lambda e: (e["day"], not e["all_day"], e["start"]))
@@ -299,14 +307,54 @@ async def remove_source(req: SourceRef):
 
 @router.get("/calendars")
 async def calendars():
-    """Every calendar across every source — used for the legend and excludes."""
+    """Every calendar across every source, and whether each is being shown.
+
+    This is what answers "my account is connected, so why don't its events
+    appear" — a source can be healthy while one of its calendars is switched
+    off or simply empty for the window being shown.
+    """
     prefs = _prefs()
-    out = []
+    excluded = {e.lower() for e in prefs.get("exclude", [])}
+    out, errors = [], []
     for cfg in prefs["sources"]:
+        label = cfg.get("label", cfg.get("id"))
+        if not cfg.get("enabled", True):
+            continue
         try:
             source = calendar_sources.build(cfg)
             for cal in await asyncio.to_thread(source.calendars):
-                out.append({**cal, "source": cfg.get("label", cfg.get("id"))})
+                out.append({**cal, "source": label,
+                            "source_id": cfg.get("id"),
+                            "shown": cal["title"].lower() not in excluded})
         except Exception as e:
             logger.debug("[calendar:%s] %s", cfg.get("id"), e)
-    return {"calendars": out}
+            # A source that can't be read is the likeliest reason a calendar is
+            # missing, so say so rather than returning a quietly short list.
+            errors.append({"source": label, "error": str(e)})
+    return {"calendars": out, "errors": errors,
+            "days": prefs.get("days", 3)}
+
+
+class CalendarPrefs(BaseModel):
+    exclude: list[str] | None = None
+    days: int | None = None
+
+
+@router.post("/prefs")
+async def set_prefs(req: CalendarPrefs):
+    """Which calendars to show, and how far ahead to look."""
+    data = load_accounts()
+    prefs = data.setdefault("calendar", {})
+    prefs.setdefault("sources", [dict(s) for s in DEFAULT_SOURCES])
+
+    if req.exclude is not None:
+        prefs["exclude"] = [e for e in req.exclude if e.strip()]
+    if req.days is not None:
+        # One day is the floor; beyond a few weeks the tile stops being a
+        # dashboard and the feeds get slow.
+        prefs["days"] = max(1, min(60, req.days))
+
+    save_accounts(data)
+    _cache.clear()
+    return {"ok": True, "exclude": prefs.get("exclude", []),
+            "days": prefs.get("days", 3)}

@@ -823,3 +823,21 @@ body {
 .duerow-hasnote {
     opacity: .45; margin-left: .35rem; letter-spacing: .08em; cursor: help;
 }
+
+.cal-src-group { margin-bottom: .6rem; }
+.cal-src-name {
+    font-size: .72rem; text-transform: uppercase; letter-spacing: .04em;
+    color: var(--muted); margin: .3rem 0 .2rem;
+}
+.cal-pick {
+    display: flex; align-items: center; gap: .45rem;
+    padding: .18rem .2rem; font-size: .82rem; cursor: pointer;
+}
+.cal-pick input { width: auto; margin: 0; }
+.cal-dot {
+    width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto;
+    box-shadow: 0 0 0 1px rgba(0,0,0,.25) inset;
+}
+.cal-src-error {
+    font-size: .76rem; color: #ea580c; margin: .3rem 0;
+}

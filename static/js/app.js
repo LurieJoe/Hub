@@ -627,6 +627,7 @@ async function openCalendarSources() {
     const list = modal.querySelector('#calsource-list');
     const link = modal.querySelector('[name=cs-link]');
     list.innerHTML = '<p class="tile-placeholder">Loading…</p>';
+    loadCalendarList();
 
     try {
         const { sources, mail_accounts } = await api('/api/calendar/sources');
@@ -648,6 +649,76 @@ async function openCalendarSources() {
         syncCalendarFields();
     } catch (e) {
         list.innerHTML = `<p class="tile-placeholder" style="color:#f87171">${esc(e.message)}</p>`;
+    }
+}
+
+/* Lists every calendar Hub can actually see, per source, with a switch for
+ * each. Without this, "my account is connected but its events aren't showing"
+ * has no answer you can look at — the calendar could be off, empty for the
+ * window, or its source could be erroring. */
+async function loadCalendarList() {
+    const box = document.getElementById('calsource-calendars');
+    if (!box) return;
+    box.innerHTML = '<p class="tile-placeholder">Checking…</p>';
+    let data;
+    try {
+        data = await api('/api/calendar/calendars');
+    } catch (e) {
+        box.innerHTML = `<p class="tile-placeholder">Couldn't list calendars: ${
+            esc(e.message)}</p>`;
+        return;
+    }
+
+    const daysSel = document.getElementById('cs-days');
+    if (daysSel) daysSel.value = String(data.days ?? 3);
+
+    const bySource = new Map();
+    data.calendars.forEach((c) => {
+        if (!bySource.has(c.source)) bySource.set(c.source, []);
+        bySource.get(c.source).push(c);
+    });
+
+    const errs = (data.errors || []).map((e) => `
+      <p class="cal-src-error">⚠ ${esc(e.source)}: ${esc(e.error)}</p>`).join('');
+
+    if (!bySource.size) {
+        box.innerHTML = errs
+            || '<p class="tile-placeholder">No calendars found in any source.</p>';
+        return;
+    }
+
+    box.innerHTML = errs + [...bySource.entries()].map(([source, cals]) => `
+      <div class="cal-src-group">
+        <div class="cal-src-name">${esc(source)}</div>
+        ${cals.map((c) => `
+          <label class="cal-pick">
+            <input type="checkbox" data-cal="${esc(c.title)}"
+                   ${c.shown ? 'checked' : ''}>
+            <span class="cal-dot" style="background:${esc(c.color)}"></span>
+            <span>${esc(c.title)}</span>
+          </label>`).join('')}
+      </div>`).join('');
+}
+
+async function saveCalendarPrefs() {
+    const box = document.getElementById('calsource-calendars');
+    const daysSel = document.getElementById('cs-days');
+    if (!box) return;
+    // The stored list is of calendars to hide, so send the unticked ones.
+    const exclude = [...box.querySelectorAll('[data-cal]')]
+        .filter((i) => !i.checked)
+        .map((i) => i.dataset.cal);
+    try {
+        await api('/api/calendar/prefs', {
+            method: 'POST',
+            body: JSON.stringify({
+                exclude,
+                days: daysSel ? Number(daysSel.value) : undefined,
+            }),
+        });
+        refreshCalendarTile();
+    } catch (e) {
+        toast(e.message);
     }
 }
 
@@ -1233,6 +1304,11 @@ function wireChrome() {
     document.getElementById('reader-move')?.addEventListener('click', () => readerAction('move'));
     document.getElementById('cs-save')?.addEventListener('click', saveCalendarSource);
     document.getElementById('cs-kind')?.addEventListener('change', syncCalendarFields);
+    document.getElementById('cs-days')?.addEventListener('change', saveCalendarPrefs);
+    document.getElementById('calsource-calendars')
+        ?.addEventListener('change', (ev) => {
+            if (ev.target.matches('[data-cal]')) saveCalendarPrefs();
+        });
     document.getElementById('cs-link')?.addEventListener('change', syncCalendarFields);
     document.getElementById('due-save')?.addEventListener('click', saveDue);
     document.getElementById('sh-save')?.addEventListener('click', saveShopify);

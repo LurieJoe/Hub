@@ -240,6 +240,26 @@ Adding the same feed twice is refused: it would show every event twice, which
 reads as a bug in the calendar rather than a double-add. `webcal://` and
 `https://` forms of one URL count as the same feed.
 
+### Which calendars are showing
+
+The Calendar tile's **+** lists every calendar Hub can see, grouped by source,
+with a switch for each. Untick one to keep it out of the tile without
+disconnecting its account.
+
+This is what answers "the account is connected, so why aren't its events
+there". A connected source and a visible event are not the same thing — the
+calendar can be switched off here, its source can be erroring (shown in orange
+in the same list), or there can simply be nothing in the window.
+
+That window is the other half of it: the tile shows the **next 3 days** by
+default, which is short enough that a calendar used for occasional appointments
+looks empty. The day range sits above the list; 14 days suits a calendar you
+check rather than live in.
+
+Hiding is applied after each source's cache, so it takes effect immediately and
+works the same for every source type. A source whose calendars are all hidden
+reports "0 event(s), N hidden" rather than looking broken.
+
 ### Colors
 
 Each calendar keeps its own color where the source publishes one (EventKit
