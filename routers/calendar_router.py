@@ -97,12 +97,12 @@ async def events(days: int | None = None, refresh: bool = False):
 
 
 def _assign_distinct_colors(events: list[dict]) -> list[dict]:
-    """Make sure no two calendars share a colour, and name them unambiguously.
+    """Make sure no two calendars share a color, and name them unambiguously.
 
-    Colour-coding only works if the colours differ. Two calendars can easily
-    collide — a server-published colour can match one we assigned, two accounts
-    can both call a calendar green, and the same person often uses one colour
-    scheme in several places. So keep each calendar's own colour where it's
+    Color-coding only works if the colors differ. Two calendars can easily
+    collide — a server-published color can match one we assigned, two accounts
+    can both call a calendar green, and the same person often uses one color
+    scheme in several places. So keep each calendar's own color where it's
     unique and move the later claimant to a free palette entry.
 
     Names collide too: "Lurie Labs" on the Mac and "Lurie Labs" on IONOS are
@@ -123,10 +123,10 @@ def _assign_distinct_colors(events: list[dict]) -> list[dict]:
 
     taken: set[str] = set()
     for key in order:
-        colour = (info[key]["color"] or "").lower()
-        if colour and colour not in taken:
-            taken.add(colour)
-            info[key]["color"] = colour
+        color = (info[key]["color"] or "").lower()
+        if color and color not in taken:
+            taken.add(color)
+            info[key]["color"] = color
             continue
         spare = next((c for c in calendar_sources.PALETTE if c.lower() not in taken),
                      None)
@@ -178,6 +178,8 @@ async def sources():
 class NewSource(BaseModel):
     label: str
     url: str
+    # "caldav" needs credentials; "ics" is an anonymous published feed.
+    type: str = "caldav"
     username: str = ""
     password: str = ""
     # Reuse an existing mail account's stored password instead of typing it again.
@@ -187,8 +189,18 @@ class NewSource(BaseModel):
 
 @router.post("/sources")
 async def add_source(req: NewSource):
+    kind = (req.type or "caldav").strip().lower()
+    # Store feeds in the form they're actually fetched in, so the stored config
+    # and the duplicate check never disagree about what a URL is.
+    if kind == "ics":
+        req.url = calendar_sources.IcsSource._normalize_url(req.url)
+    if kind not in ("caldav", "ics"):
+        raise HTTPException(status_code=400, detail=f"Unknown calendar type '{kind}'")
     if not req.url.strip():
-        raise HTTPException(status_code=400, detail="A CalDAV URL is required")
+        raise HTTPException(
+            status_code=400,
+            detail=("A published calendar link is required" if kind == "ics"
+                    else "A CalDAV URL is required"))
 
     data = load_accounts()
     prefs = data.setdefault("calendar", {})
@@ -196,14 +208,34 @@ async def add_source(req: NewSource):
     prefs.setdefault("exclude", [])
     existing = prefs.setdefault("sources", [dict(s) for s in DEFAULT_SOURCES])
 
+    # The same feed added twice shows every event twice, which reads as a bug
+    # in the calendar rather than a double-add.
+    def _same_feed(a: str, b: str) -> bool:
+        def norm(u: str) -> str:
+            u = calendar_sources.IcsSource._normalize_url(u or "")
+            return u.rstrip("/").lower()
+        return bool(a) and norm(a) == norm(b)
+
+    clash = next((s for s in existing if _same_feed(s.get("url", ""), req.url)), None)
+    if clash:
+        raise HTTPException(
+            status_code=409,
+            detail=f"That calendar is already connected as "
+                   f"'{clash.get('label', clash.get('id'))}'.")
+
     source_id = _slug(req.label or req.url)
     base, n = source_id, 2
     while any(s.get("id") == source_id for s in existing):
         source_id = f"{base}-{n}"
         n += 1
 
-    username = req.username.strip()
-    if req.link_account:
+    username, secret_ref = "", ""
+    if kind == "ics":
+        # A published feed is anonymous: nothing to authenticate, nothing to
+        # store. Skipping the credential path entirely is the point of it.
+        pass
+    elif req.link_account:
+        username = req.username.strip()
         linked = next((a for a in data.get("mail", [])
                        if a.get("id") == req.link_account), None)
         if not linked:
@@ -212,6 +244,7 @@ async def add_source(req: NewSource):
         secret_ref = linked.get("secret_ref", linked["id"])
         username = username or linked.get("username") or linked.get("address", "")
     else:
+        username = req.username.strip()
         if not req.password:
             raise HTTPException(
                 status_code=400,
@@ -227,13 +260,14 @@ async def add_source(req: NewSource):
 
     cfg = {
         "id": source_id,
-        "type": "caldav",
+        "type": kind,
         "label": req.label.strip() or source_id,
         "url": req.url.strip(),
-        "username": username,
-        "secret_ref": secret_ref,
         "enabled": True,
     }
+    if kind == "caldav":
+        cfg["username"] = username
+        cfg["secret_ref"] = secret_ref
     if req.color.strip():
         cfg["color"] = req.color.strip()
 

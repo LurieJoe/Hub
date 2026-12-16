@@ -99,8 +99,8 @@ def _to_dt(nsdate) -> datetime | None:
         return None
 
 
-def _colour(cal) -> str:
-    """Calendar colour as #rrggbb, so tiles can match the Calendar app."""
+def _color(cal) -> str:
+    """Calendar color as #rrggbb, so tiles can match the Calendar app."""
     try:
         c = cal.color()
         if c is None:
@@ -119,7 +119,7 @@ def list_calendars() -> list[dict]:
     out = []
     for cal in store.calendarsForEntityType_(EKEntityTypeEvent) or []:
         try:
-            out.append({"title": str(cal.title()), "color": _colour(cal)})
+            out.append({"title": str(cal.title()), "color": _color(cal)})
         except Exception:
             continue
     return sorted(out, key=lambda c: c["title"].lower())
@@ -177,7 +177,7 @@ def events(days: int = 3, exclude: list[str] | None = None) -> list[dict]:
                 "url": url,
                 "organizer": organizer,
                 "calendar": str(ev.calendar().title()) if ev.calendar() else "",
-                "color": _colour(ev.calendar()) if ev.calendar() else "",
+                "color": _color(ev.calendar()) if ev.calendar() else "",
                 "day": local_start.date().isoformat(),
                 "past": (not all_day) and finish is not None and finish < datetime.now(timezone.utc),
             })

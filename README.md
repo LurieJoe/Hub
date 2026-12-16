@@ -165,7 +165,7 @@ off and everything else works.
 
 ## Calendar
 
-Merges every calendar you connect into one list, grouped by day, colour-coded
+Merges every calendar you connect into one list, grouped by day, color-coded
 per calendar. Shows all-day events, dims anything already finished, and
 highlights what starts within the hour.
 
@@ -202,13 +202,51 @@ status, and failures show as a warning line above the events. A source whose
 calendars all fail to load reports the error rather than quietly showing zero
 events, which would look identical to an empty day.
 
-### Colours
+### Connecting a calendar
 
-Each calendar keeps its own colour where the source publishes one (EventKit
+Calendars are added from the Calendar tile's own **+**, not from +Add Tile, and
+they're independent of mail — adding a calendar never adds an inbox.
+
+Three kinds of source:
+
+- **macOS calendars** via EventKit, on by default. Anything in the Mac's
+  Calendar app shows up, including accounts you've added in System Settings →
+  Internet Accounts with Mail switched off.
+- **CalDAV** — IONOS, Fastmail, Nextcloud, anything standard. Needs a URL and
+  a password, which can be reused from a mailbox you've already added.
+- **A published link** (.ics feed) — read-only, no password.
+
+**Outlook.com and Microsoft 365 need the published link.** Microsoft retired
+CalDAV and replaced it with Graph, which needs an Azure app registration, so
+CalDAV simply won't connect. To publish: Outlook on the web → Settings →
+Calendar → Shared calendars → *Publish a calendar* → pick the detail level →
+Publish, then copy the **ICS** link. Publishing gives you two links and the
+HTML one is a web page; Hub tells you if that's the one you pasted.
+
+That link is anonymous — anyone holding it can read whatever detail level you
+chose, with no sign-in. Pick the least detail that's useful. Unpublishing
+revokes it and permanently invalidates the URL.
+
+The alternative, if you'd rather not publish: add the account in System
+Settings → Internet Accounts with only Calendars ticked. macOS holds the
+credentials and Hub reads it through EventKit like any other Mac calendar.
+
+A published feed hands over recurrence rules unexpanded, unlike CalDAV where
+the server expands them. Hub expands them with `recurring-ical-events` rather
+than interpreting RRULE itself — RRULE plus EXDATE plus moved instances plus
+DST has too many ways to be quietly an hour off.
+
+Adding the same feed twice is refused: it would show every event twice, which
+reads as a bug in the calendar rather than a double-add. `webcal://` and
+`https://` forms of one URL count as the same feed.
+
+### Colors
+
+Each calendar keeps its own color where the source publishes one (EventKit
 always does; CalDAV servers often do). Where two calendars would collide — a
-server colour matching an assigned one, or the same scheme used in two accounts
-— the later one moves to a free palette entry, because colour-coding only works
-if the colours differ. Calendars sharing a name across sources are qualified in
+server color matching an assigned one, or the same scheme used in two accounts
+— the later one moves to a free palette entry, because color-coding only works
+if the colors differ. Calendars sharing a name across sources are qualified in
 the legend, so "Mac · Lurie Labs" and "Lurie Labs (IONOS) · Lurie Labs" stay
 distinguishable.
 
@@ -533,7 +571,7 @@ hub/
 ├── providers/
 │   ├── base.py             provider interface
 │   ├── macos_calendar.py   EventKit reader
-│   ├── calendar_sources.py macOS + CalDAV sources, colour assignment
+│   ├── calendar_sources.py macOS + CalDAV + .ics feed sources, color assignment
 │   ├── imap_provider.py    IMAP + SMTP, stdlib only
 │   └── graph_provider.py   Microsoft Graph, device-code auth
 ├── agents/

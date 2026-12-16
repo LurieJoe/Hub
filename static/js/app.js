@@ -619,6 +619,9 @@ function refreshFilesTile() {
 async function openCalendarSources() {
     const modal = document.getElementById('calsource-modal');
     modal.querySelectorAll('input').forEach((i) => { i.value = ''; });
+    const kindSel = modal.querySelector('[name=cs-kind]');
+    if (kindSel) kindSel.value = 'caldav';
+    syncCalendarFields();
     modal.classList.remove('hidden');
 
     const list = modal.querySelector('#calsource-list');
@@ -642,17 +645,10 @@ async function openCalendarSources() {
             + mail_accounts.map((a) => `
           <option value="${esc(a.id)}">Reuse ${esc(a.label)} (${esc(a.address)})</option>`
             ).join('');
-        syncCalSourceFields();
+        syncCalendarFields();
     } catch (e) {
         list.innerHTML = `<p class="tile-placeholder" style="color:#f87171">${esc(e.message)}</p>`;
     }
-}
-
-function syncCalSourceFields() {
-    const modal = document.getElementById('calsource-modal');
-    const linked = modal.querySelector('[name=cs-link]').value !== '';
-    modal.querySelectorAll('[data-cs="manual"]')
-        .forEach((el) => el.classList.toggle('hidden', linked));
 }
 
 function refreshCalendarTile() {
@@ -660,12 +656,37 @@ function refreshCalendarTile() {
     if (entry) entry.module.refresh(entry.tile, entry.bodyEl, { force: true });
 }
 
+
+/* The calendar dialog serves two kinds of source; show only the fields the
+ * chosen one needs. */
+function syncCalendarFields() {
+    const modal = document.getElementById('calsource-modal');
+    if (!modal) return;
+    const kind = modal.querySelector('[name=cs-kind]')?.value || 'caldav';
+    modal.querySelectorAll('[data-cs="caldav"], [data-cs="ics"]').forEach((el) => {
+        el.classList.toggle('hidden', el.dataset.cs !== kind);
+    });
+    // The typed username/password pair belongs to CalDAV, and only when the
+    // password isn't being reused from a saved mailbox.
+    const manual = kind === 'caldav'
+        && !(modal.querySelector('[name=cs-link]')?.value);
+    modal.querySelectorAll('[data-cs="manual"]').forEach((el) => {
+        el.classList.toggle('hidden', !manual);
+    });
+}
+
 async function saveCalendarSource() {
     const modal = document.getElementById('calsource-modal');
     const val = (n) => modal.querySelector(`[name=${n}]`).value.trim();
     const btn = document.getElementById('cs-save');
 
-    if (!val('cs-url')) return toast('Paste the CalDAV URL.');
+    const kind = val('cs-kind') || 'caldav';
+    const url = kind === 'ics' ? val('cs-feed') : val('cs-url');
+    if (!url) {
+        return toast(kind === 'ics'
+            ? 'Paste the published calendar link.'
+            : 'Paste the CalDAV URL.');
+    }
 
     btn.disabled = true;
     btn.textContent = 'Connecting…';
@@ -674,10 +695,13 @@ async function saveCalendarSource() {
             method: 'POST',
             body: JSON.stringify({
                 label: val('cs-label'),
-                url: val('cs-url'),
-                username: val('cs-username'),
-                password: modal.querySelector('[name=cs-password]').value,
-                link_account: val('cs-link'),
+                type: kind,
+                url,
+                // A published feed is anonymous, so it carries no credentials.
+                username: kind === 'ics' ? '' : val('cs-username'),
+                password: kind === 'ics'
+                    ? '' : modal.querySelector('[name=cs-password]').value,
+                link_account: kind === 'ics' ? '' : val('cs-link'),
                 color: val('cs-color'),
             }),
         });
@@ -1208,6 +1232,8 @@ function wireChrome() {
     document.getElementById('reader-delete')?.addEventListener('click', () => readerAction('delete'));
     document.getElementById('reader-move')?.addEventListener('click', () => readerAction('move'));
     document.getElementById('cs-save')?.addEventListener('click', saveCalendarSource);
+    document.getElementById('cs-kind')?.addEventListener('change', syncCalendarFields);
+    document.getElementById('cs-link')?.addEventListener('change', syncCalendarFields);
     document.getElementById('due-save')?.addEventListener('click', saveDue);
     document.getElementById('sh-save')?.addEventListener('click', saveShopify);
     document.getElementById('shopify-modal')
@@ -1220,7 +1246,7 @@ function wireChrome() {
         ?.addEventListener('change', syncDueFields);
     document.getElementById('calsource-modal')
         ?.querySelector('[name=cs-link]')
-        ?.addEventListener('change', syncCalSourceFields);
+        ?.addEventListener('change', syncCalendarFields);
     document.getElementById('calsource-list')?.addEventListener('click', async (ev) => {
         const id = ev.target.closest('[data-remove-source]')?.dataset?.removeSource;
         if (!id) return;

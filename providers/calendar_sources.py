@@ -11,16 +11,19 @@ CalDAV address that you copy out of webmail rather than one fixed server URL, so
 hardcoding a provider would buy nothing and would have to be redone for the next
 one. A pasted URL plus credentials covers IONOS and everything else.
 
-Colour: a calendar's own colour is used when the source publishes one — EventKit
+Color: a calendar's own color is used when the source publishes one — EventKit
 always does, and CalDAV servers often do via the Apple calendar-color property.
-Otherwise a colour is assigned from a fixed palette by hashing the calendar's
+Otherwise a color is assigned from a fixed palette by hashing the calendar's
 identity, so it stays the same across restarts instead of shuffling every time
 the list is re-read.
 """
 
 import hashlib
 import logging
+from types import SimpleNamespace
 from datetime import date, datetime, time, timedelta, timezone
+
+import httpx
 
 from credentials import get_secret
 
@@ -48,7 +51,7 @@ def palette_color(key: str) -> str:
 
 
 def normalize_color(raw: str | None, fallback_key: str) -> str:
-    """CalDAV colours arrive as #rrggbb or #rrggbbaa; drop any alpha."""
+    """CalDAV colors arrive as #rrggbb or #rrggbbaa; drop any alpha."""
     if not raw:
         return palette_color(fallback_key)
     value = str(raw).strip()
@@ -305,7 +308,129 @@ class CalDavSource:
 
 # --- registry ------------------------------------------------------------
 
-KINDS = {"macos": MacOSSource, "caldav": CalDavSource}
+class IcsSource:
+    """A published calendar feed — one anonymous .ics URL, read-only.
+
+    This is the way in for calendars that don't speak CalDAV. Outlook.com and
+    Microsoft 365 are the ones that matter here: Microsoft retired CalDAV and
+    replaced it with Graph, which needs an app registration, but a published
+    feed needs nothing but the link.
+
+    The feed is a whole calendar in one file with RRULEs unexpanded, unlike
+    CalDAV where the server expands them for a window. Expansion is left to
+    recurring-ical-events rather than hand-rolled: RRULE plus EXDATE plus
+    RECURRENCE-ID overrides plus DST is a lot of ways to be subtly wrong, and
+    a calendar that is quietly off by an hour twice a year is worse than one
+    that doesn't load.
+    """
+
+    kind = "ics"
+
+    def __init__(self, cfg: dict):
+        self.id = cfg["id"]
+        self.label = cfg.get("label", self.id)
+        self.url = self._normalize_url(cfg["url"])
+        self.override = cfg.get("color", "")
+
+    @staticmethod
+    def _normalize_url(raw: str) -> str:
+        url = (raw or "").strip()
+        # Calendar apps hand out webcal:// links; it's http(s) on the wire.
+        if url.lower().startswith("webcal://"):
+            url = "https://" + url[9:]
+        return url
+
+    def _fetch(self) -> bytes:
+        if not self.url.lower().startswith(("http://", "https://")):
+            raise SourceError("That doesn't look like a calendar URL.")
+        try:
+            resp = httpx.get(self.url, timeout=25, follow_redirects=True)
+        except httpx.HTTPError as e:
+            raise SourceError(f"Couldn't fetch the feed: {e}") from e
+
+        if resp.status_code == 404:
+            raise SourceError(
+                "The feed URL returned 404 — publishing may have been turned "
+                "off, which invalidates the link.")
+        if resp.status_code in (401, 403):
+            raise SourceError(
+                "The feed refused access. A published calendar link should "
+                "need no sign-in; check you copied the ICS link, not the HTML one.")
+        if resp.status_code >= 400:
+            raise SourceError(f"The feed returned {resp.status_code}.")
+
+        body = resp.content
+        # An HTML page means the browser-viewable link got pasted instead.
+        head = body[:400].lstrip().lower()
+        if head.startswith(b"<!doctype html") or head.startswith(b"<html"):
+            raise SourceError(
+                "That URL returns a web page, not a calendar feed. Outlook "
+                "gives you two links when you publish — this is the HTML one; "
+                "the ICS one is what Hub needs.")
+        if b"BEGIN:VCALENDAR" not in body[:2000].upper():
+            raise SourceError("That URL didn't return a calendar feed.")
+        return body
+
+    def events(self, days: int) -> list[dict]:
+        import icalendar
+        try:
+            import recurring_ical_events
+        except ImportError:
+            raise SourceError(
+                "The recurring-ical-events library isn't installed. "
+                "Run ./setup.sh again.")
+
+        body = self._fetch()
+        try:
+            cal = icalendar.Calendar.from_ical(body)
+        except Exception as e:
+            raise SourceError(f"Couldn't read the feed: {e}") from e
+
+        cal_name = str(cal.get("X-WR-CALNAME") or self.label)
+        color = self.override or normalize_color(
+            str(cal.get("X-APPLE-CALENDAR-COLOR") or ""), f"{self.id}:{cal_name}")
+
+        start = datetime.now().astimezone()
+        end = start + timedelta(days=days)
+        try:
+            occurrences = recurring_ical_events.of(cal).between(start, end)
+        except Exception as e:
+            raise SourceError(f"Couldn't expand the feed's events: {e}") from e
+
+        out = []
+        for component in occurrences:
+            try:
+                # _to_event expects a CalDAV item and reads .icalendar_component
+                # off it; here the component is already in hand.
+                parsed = CalDavSource._to_event(
+                    self, SimpleNamespace(icalendar_component=component),
+                    cal_name, color)
+            except Exception:
+                # One malformed event shouldn't take the whole feed down.
+                logger.warning("ics: skipped an unreadable event in %s", self.id)
+                continue
+            if parsed:
+                out.append(parsed)
+        return out
+
+    def calendars(self) -> list[dict]:
+        import icalendar
+        cal = icalendar.Calendar.from_ical(self._fetch())
+        name = str(cal.get("X-WR-CALNAME") or self.label)
+        return [{"title": name,
+                 "color": self.override or normalize_color(
+                     str(cal.get("X-APPLE-CALENDAR-COLOR") or ""),
+                     f"{self.id}:{name}")}]
+
+    def check(self) -> tuple[bool, str]:
+        try:
+            count = len(self.events(30))
+            return True, f"{count} event(s) in the next 30 days"
+        except SourceError as e:
+            return False, str(e)
+
+
+KINDS = {"macos": MacOSSource, "caldav": CalDavSource, "ics": IcsSource}
 
 
 def build(cfg: dict):

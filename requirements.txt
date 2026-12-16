@@ -12,6 +12,10 @@ caldav==3.7.0
 nh3==0.3.8
 icalendar==7.3.3
 
+# Expands RRULE/EXDATE/RECURRENCE-ID in published .ics feeds. CalDAV servers
+# expand recurrences themselves; a plain feed hands over the rules unexpanded.
+recurring-ical-events==3.10.3
+
 # macOS only — the Calendar tile reads EventKit through this. Everything else
 # works without it; the tile just reports that it's missing.
 pyobjc-framework-EventKit==11.1; sys_platform == "darwin"
